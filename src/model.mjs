@@ -101,10 +101,12 @@ function applySensor(world, next, item, index, events) {
         next.avatars.push({ ...body, ...other });
       }
       break;
-    case 'loop':
-      for (const avatar of next.avatars) avatar.x = value + avatar.x - body.x;
+    case 'loop': {
+      const offset = value - body.x;
+      for (const avatar of next.avatars) avatar.x += offset;
       next.laps++;
       break;
+    }
   }
   events?.push({ tick: next.tick, id: item.id, type: item.type, avatar: index });
 }
