@@ -1,5 +1,5 @@
 import { makeLevel } from '../src/level.mjs';
-import { ceilingHazard, floorHazard, gate, object, token } from './objects.mjs';
+import { ceilingHazard, floorHazard, gate, object } from './objects.mjs';
 
 export const relay = makeLevel({
   id: 'phase-relay', title: 'Phase Relay',
@@ -7,14 +7,14 @@ export const relay = makeLevel({
   length: 248, horizon: 140,
   objects: [
     floorHazard('entry-gate', 34, 9, 10),
-    token('amber-note', 48, 59, 2),
+    object('amber-note', 'token', 62, 62, 4, 3, { value: 2 }),
     gate('gravity-in', 'gravity', 68, -1),
     gate('relay-mark', 'checkpoint', 101),
     gate('mirror-on', 'dual', 112, 'mirror'),
     object('pulse-shutter', 'hazard', 145, 12, 13, 72, { when: { period: 42, on: 17, offset: 2 } }),
     gate('mirror-off', 'dual', 176, 'off'),
     ceilingHazard('roof-teeth', 183, 9, 12),
-    token('ivory-note', 187, 39),
+    object('ivory-note', 'token', 124, 58, 4, 3, { value: 1 }),
     gate('gravity-out', 'gravity', 204, 1),
     gate('out-zoom', 'camera', 212, 11),
     gate('last-speed', 'speed', 222, 3),

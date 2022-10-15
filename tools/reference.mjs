@@ -102,7 +102,7 @@ function freeBody(level, previous, command, last, solids) {
     body.g *= -1;
     velocity = 0;
   }
-  body.vy = Math.max(-18, Math.min(18, velocity * g));
+  body.vy = teleport ? 0 : Math.max(-18, Math.min(18, velocity * g));
   const horizontal = level.profile === 'auto' ? 1 : [0, 0, -1, -1, 1, 1][command];
   nudge(level, body, solids, 'x', horizontal * Math.min(12, Math.floor(body.speed * body.tempo / 2)));
   const elbow = { x: body.x, y: body.y };
@@ -189,7 +189,7 @@ function encodeFlags(objects, set) {
 function row(level, actor) {
   return [actor.tick, actor.command, actor.phase, actor.score, encodeFlags(level.objects, actor.keys),
     encodeFlags(level.objects, actor.collected), actor.checkpoint, actor.camera, actor.laps,
-    actor.bodies.map(body => [body.x, body.y, body.vy, body.g, body.mode, body.speed, body.size,
+    actor.bodies.map(body => [body.x, body.y, body.vy || 0, body.g, body.mode, body.speed, body.size,
       Number(body.grounded), encodeFlags(level.objects, body.used), Number(body.air), body.tempo])];
 }
 
