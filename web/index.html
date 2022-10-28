@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111718">
+  <title>Beat Path Studio</title>
+  <link rel="stylesheet" href="./studio.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Beat Path home"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>BEAT<span>PATH</span></a>
+    <nav aria-label="Workspace">
+      <button class="nav-button current" id="studio-tab" aria-controls="studio" aria-pressed="true">Studio</button>
+      <button class="nav-button" id="lab-tab" aria-controls="lab" aria-pressed="false">Level lab</button>
+    </nav>
+    <div class="top-right"><button class="quiet" id="sound" aria-pressed="false">Sound off</button><button class="quiet" id="settings" popovertarget="calibration">Settings</button></div>
+    <div id="calibration" popover>
+      <h2>Audio calibration</h2>
+      <label for="latency">Audio offset <output id="offset-readout">0 ms</output></label>
+      <input type="range" min="-150" max="150" step="5" value="0" id="latency">
+      <p>Negative values schedule the original score earlier. The model stays at 60 ticks per second.</p>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <div class="eyebrow"><span></span><span id="track-category">ORIGINAL TRACK</span><span class="divider"></span><span id="track-code">01 / 110</span></div>
+        <h1 id="level-title">Phase Relay</h1>
+        <p id="level-description">Cross an inverted channel, split into two runners, and time the shutter before the final drop.</p>
+      </div>
+      <div class="track-select">
+        <label for="levels">Track library</label>
+        <select id="levels" aria-label="Track library"></select>
+      </div>
+    </div>
+
+    <div id="studio" class="workspace">
+      <div class="left">
+        <section class="stage panel" aria-label="Playable scene">
+          <div class="stage-top"><div><span class="live-dot"></span><strong>Scene</strong><span class="pipe"></span><span id="profile">AUTO SCROLL</span></div><div><span id="bpm">120 BPM</span><span class="pipe"></span><span>60 HZ</span></div></div>
+          <div class="viewport" id="viewport">
+            <canvas id="scene" aria-label="Beat Path game scene"></canvas>
+            <div class="scene-status"><span id="phase">READY</span><span id="avatar-label">STRIDE</span></div>
+            <div class="scene-readout"><span id="clock">00:00.000</span><span id="tick-readout">TICK 000</span></div>
+            <div class="scene-note"><span id="model-note">Route overlay</span></div>
+          </div>
+          <div class="controls">
+            <button class="primary" id="play"><span aria-hidden="true">▶</span> Play track</button>
+            <button id="replay">Replay route</button>
+            <button class="square" id="reset" aria-label="Reset the track" title="Reset the track">↻</button>
+            <div class="touch" aria-label="Touch controls"><button class="pad" id="left-pad" aria-label="Move left">←</button><button class="pad" id="right-pad" aria-label="Move right">→</button><button class="pad" id="hold-pad" aria-label="Hold action">Action</button></div>
+            <div class="key-hints"><kbd>Space</kbd> Action <kbd>←</kbd><kbd>→</kbd> Move</div>
+          </div>
+        </section>
+        <section class="timeline panel" aria-labelledby="timeline-title">
+          <div class="section-top"><div><h2 id="timeline-title">Route timeline</h2><span id="sample-label">Ready to inspect</span></div><button id="share" class="quiet">Copy run link</button></div>
+          <div class="ruler" id="ruler"><span class="ruler-line" aria-hidden="true"></span><div id="markers"></div><input aria-label="Inspect route tick" id="scrub" type="range" min="0" max="1" value="0"></div>
+          <div class="ruler-bottom"><div><span class="legend input"></span> Input <span class="legend trigger"></span> Trigger <span class="legend token"></span> Token <span class="legend hazard"></span> Shutter active</div><span id="timeline-position">0.00 s</span></div>
+        </section>
+      </div>
+      <aside class="panel analysis" aria-labelledby="route-title">
+        <div class="section-top"><div><h2 id="route-title">Solver</h2><span id="proof" class="proof">Searching</span></div><button id="solve" class="small">Solve</button></div>
+        <div class="objective">
+          <label for="objective">Objective</label>
+          <select id="objective">
+            <option value="events">Fewest input changes</option>
+            <option value="time">Fastest clear</option>
+            <option value="collect">Highest token score</option>
+            <option value="avoid">Token-free clear</option>
+          </select>
+        </div>
+        <div class="numbers">
+          <div><span>RUN TIME</span><strong id="route-time">…</strong></div>
+          <div><span>INPUTS</span><strong id="route-inputs">…</strong></div>
+          <div><span>TOKENS</span><strong id="route-score">…</strong></div>
+        </div>
+        <div class="aside-title"><h3>Route log</h3><span id="event-count"></span></div>
+        <div id="route-log" class="route-log" aria-label="Route events"></div>
+        <div class="bottom-actions"><button id="alternate" class="quiet">Next objective ↗</button><button id="replan" class="quiet" disabled>Replan here</button><button id="resume" class="quiet" disabled>Use checkpoint</button></div>
+      </aside>
+    </div>
+
+    <section id="lab" class="panel lab" hidden aria-labelledby="lab-title">
+      <div class="section-top"><div><h2 id="lab-title">Level lab</h2><span id="import-status">Original catalog level</span></div><div class="lab-actions"><button id="import">Import JSON</button><input type="file" id="file" accept=".json,application/json" hidden><button id="download">Export JSON</button></div></div>
+      <div class="lab-body">
+        <div class="lab-main">
+          <label for="source">Level definition</label>
+          <textarea id="source" aria-describedby="lab-help" autocomplete="off" spellcheck="false"></textarea>
+          <p id="lab-help">JSON v1 supports declarative objects, bounded conditions, and ordered trigger effects.</p>
+        </div>
+        <div class="lab-side">
+          <h3>Object inspector</h3>
+          <label for="object-select">Object</label><select id="object-select"></select>
+          <label for="object-type">Type</label><select id="object-type"></select>
+          <div class="object-geometry">
+            <label>X<input id="object-x" type="number" min="0" max="4824"></label>
+            <label>Y<input id="object-y" type="number" min="0" max="143"></label>
+            <label>Width<input id="object-w" type="number" min="1" max="4825"></label>
+            <label>Height<input id="object-h" type="number" min="1" max="144"></label>
+          </div>
+          <div class="lab-actions"><button id="update-object">Apply object</button><button id="add-object">Add object</button><button id="remove-object">Remove</button></div>
+          <div class="lab-actions lab-save"><button class="primary" id="playtest">Apply &amp; playtest</button><button id="save">Save draft</button><button id="reopen">Reopen draft</button></div>
+          <p id="lab-message" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <footer><span>Beat Path Studio</span><span id="version">Loading source identity</span><output id="notice" role="status"></output></footer>
+  </main>
+  <script type="module" src="./studio.mjs"></script>
+</body>
+</html>
