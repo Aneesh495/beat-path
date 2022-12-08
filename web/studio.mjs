@@ -43,16 +43,18 @@ function ballPosition(tick) {
     (seconds % 60).toFixed(3).padStart(6, '0');
 }
 
-function repaint({ actor, actorKind, running }) {
+function repaint({ actor, actorKind, running, practicing }) {
   const show = preview ?? actor;
   if (!show) return;
   const ghost = running && actorKind === 'player' ? record?.states[actor.tick] : null;
   draw(world, show, record, ghost);
   const state = preview ? 'INSPECTING' : show.phase !== 'live' ? show.phase.toUpperCase()
-    : running ? (actorKind === 'solver' ? 'SOLVER REPLAY' : 'PLAYER RUN') : show.tick ? 'PAUSED' : 'READY';
+    : running ? (actorKind === 'solver' ? 'SOLVER REPLAY' : practicing ? 'PRACTICE RUN' : 'PLAYER RUN') : show.tick ? 'PAUSED' : 'READY';
   get('phase').textContent = state;
   get('avatar-label').textContent = show.avatars.map(body => body.mode.toUpperCase()).join(' + ');
   get('clock').textContent = ballPosition(show.tick);
+  const body = show.avatars[0];
+  get('scene').setAttribute('aria-label', 'Beat Path scene, primary at ' + body.x + ', ' + body.y);
   get('tick-readout').textContent = 'TICK ' + String(show.tick).padStart(3, '0');
   get('model-note').textContent = ghost ? 'Light outline · solver' : record ? 'Dotted line · solver route' : 'Live model';
   get('timeline-position').textContent = formatter.format(show.tick / HZ) + ' s';
