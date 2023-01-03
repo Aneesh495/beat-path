@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { appendFile, mkdir, rename, writeFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { resolve, join, delimiter, sep } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { circuit, cycleInputs } from '../levels/relay.mjs';
 import { compileLevel, canonicalLevel } from '../src/level.mjs';
@@ -26,6 +26,11 @@ const cycles = createHash('sha256');
 const tickMs = 1000 / HZ;
 const wanted = seconds * HZ;
 const interval = join(folder, 'intervals.ndjson');
+const candidates = [...new Set([process.cwd(), folder,
+  ...(process.env.BEAT_ATTRIBUTED_ROOTS ?? '').split(delimiter).filter(Boolean).map(path => resolve(path))
+])].sort((a, b) => a.length - b.length);
+const measured = candidates.filter((path, index) =>
+  !candidates.slice(0, index).some(parent => path.startsWith(parent + sep)));
 let state = start;
 let maxLagMs = 0;
 let maxGapMs = 0;
@@ -45,7 +50,8 @@ function storageCheck() {
   const mac = process.platform === 'darwin';
   const location = mac ? '/System/Volumes/Data' : '.';
   const used = Number(execFileSync('df', ['-k', location], { encoding: 'utf8' }).trim().split('\n').at(-1).trim().split(/\s+/)[2]) * 1024;
-  const bytes = Number(execFileSync('du', ['-sk', '.'], { encoding: 'utf8' }).trim().split(/\s+/)[0]) * 1024;
+  const bytes = measured.reduce((sum, path) => sum +
+    Number(execFileSync('du', ['-sk', path], { encoding: 'utf8' }).trim().split(/\s+/)[0]) * 1024, 0);
   if (bytes >= storageLimit.project || mac && used >= storageLimit.host) throw new Error('Storage cap reached');
   return { workspaceBytes: bytes, volumeUsedBytes: used };
 }
@@ -81,10 +87,11 @@ try {
         laps: state.laps, maxLagMs, maxGapMs, storage: storageCheck() }) + '\n');
     }
   }
-  const remainder = clock + seconds * 1000 - performance.now();
-  if (remainder > 0) await wait(Math.ceil(remainder));
+  const remainder = Math.max(clock + seconds * 1000 - performance.now(), wall + seconds * 1000 - Date.now());
+  if (remainder > 2000) throw new Error('Wall time disagrees with monotonic pacing');
+  if (remainder > 0) await wait(Math.ceil(remainder) + 1);
   if (interrupted) throw new Error('Interrupted by ' + interrupted);
-  if (Date.now() - wall < seconds * 1000 - 3) throw new Error('Wall time disagrees with monotonic pacing');
+  if (Date.now() - wall < seconds * 1000) throw new Error('Wall time disagrees with monotonic pacing');
 } catch (error) {
   reason = error.message;
   exitCode = 1;
