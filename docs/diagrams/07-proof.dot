@@ -1,0 +1,18 @@
+digraph BeatPath {
+  graph [label="Outcome boundaries", labelloc=t, bgcolor="#f5faf5", pad=.24, rankdir=TB, fontname="Helvetica", fontsize=17];
+  node [shape=box, style="rounded,filled", fillcolor="#e8f4e7", color="#4a7155", fontname="Helvetica", margin=".16,.09"];
+  edge [color="#527461", fontname="Helvetica", fontsize=10];
+  n0 [label="Exact finite search"];
+  n1 [label="Complete frontier"];
+  n2 [label="Independent backwards graph"];
+  n3 [label="Exact / infeasible"];
+  n4 [label="Budget interrupted"];
+  n5 [label="Exact-state replay"];
+  n6 [label="Feasible or unresolved"];
+  n0 -> n1;
+  n0 -> n4;
+  n1 -> n3;
+  n2 -> n3 [label="audit"];
+  n4 -> n5;
+  n5 -> n6;
+}

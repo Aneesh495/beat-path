@@ -1,0 +1,17 @@
+digraph BeatPath {
+  graph [label="Independent evidence verification", labelloc=t, bgcolor="#f5faf5", pad=.24, rankdir=TB, fontname="Helvetica", fontsize=17];
+  node [shape=box, style="rounded,filled", fillcolor="#e8f4e7", color="#4a7155", fontname="Helvetica", margin=".16,.09"];
+  edge [color="#527461", fontname="Helvetica", fontsize=10];
+  n0 [label="Frozen protocol"];
+  n1 [label="Run workload"];
+  n2 [label="Manifest and raw traces"];
+  n3 [label="Independent replay"];
+  n4 [label="Reference reverse graph"];
+  n5 [label="Gate result"];
+  n0 -> n1;
+  n1 -> n2;
+  n2 -> n3;
+  n2 -> n4;
+  n3 -> n5;
+  n4 -> n5;
+}

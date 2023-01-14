@@ -1,0 +1,17 @@
+digraph BeatPath {
+  graph [label="Paced circuit evidence", labelloc=t, bgcolor="#f5faf5", pad=.24, rankdir=TB, fontname="Helvetica", fontsize=17];
+  node [shape=box, style="rounded,filled", fillcolor="#e8f4e7", color="#4a7155", fontname="Helvetica", margin=".16,.09"];
+  edge [color="#527461", fontname="Helvetica", fontsize=10];
+  n0 [label="Spawn state"];
+  n1 [label="60 ticks at 60 Hz"];
+  n2 [label="Normalized trace"];
+  n3 [label="Identical recurrence phases"];
+  n4 [label="Intervals and terminal record"];
+  n5 [label="Independent digest verifier"];
+  n0 -> n1;
+  n1 -> n2;
+  n1 -> n3;
+  n3 -> n1 [label="repeat"];
+  n2 -> n4;
+  n4 -> n5;
+}
