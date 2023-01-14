@@ -1,0 +1,45 @@
+# Beat Path
+
+An original rhythm-platform studio with a fixed-step hybrid solver, playable authored tracks, and a bounded JSON level lab. Replay a solver route in the same browser transport that plays manual inputs, or inspect a single tick in the timeline.
+
+## Play
+
+Download the runnable archive from [GitHub Releases](https://github.com/Aneesh495/beat-path/releases), extract it, and run `node tools/serve.mjs --static`. Open the address printed by the server. From source, use `make bootstrap` then `make play`.
+
+Node.js 22 or newer and a current desktop or mobile browser are required. The server listens on loopback. No account, network service, or dependency installation is needed. Choose **Play track** or press **P**. Hold **Space**, **W**, or **Up** to act, use **Left / Right** or **A / D** in directed tracks, and press **R** to reset. The mobile action buttons implement the same mask. Turn sound on to hear the original synthesized score and adjust latency in **Settings**.
+
+## Phase Relay
+
+The opening track uses inverted gravity, dual motion, an active-window shutter, a practice checkpoint, and two optional tokens. Solve it, inspect the split in the route log, then select **Replay route** to run the same legal inputs at the gameplay rate. The default objective uses 7 input changes over 116 ticks. The separate collection objective finds a 3-point route.
+
+```sh
+make demo
+make verify-replay
+make browser
+```
+
+The command-line demo writes `.evidence/demo.json` with source and level identity, legal input spans, trace, trigger log, objective, and local timing perturbations. The browser campaign captures the ready scene, dual state, actual clear, and mobile layout. Published evidence includes the screenshots and observed browser results.
+
+## Author and verify
+
+Open **Level lab** to import bounded Beat Path JSON or edit the current source. Use the object inspector for geometry and type. Conditions, movement settings, and provenance fields are editable in the source pane. **Save draft** stores a checksum-bound current and previous version in this browser. **Apply & playtest** validates and invalidates the old planner and route. Imported provenance is shown as unreviewed.
+
+| Command | Result |
+| --- | --- |
+| `make level-check` | Parse and hash the catalog. Set `INPUT=path.json` to check an external file |
+| `make solve LEVEL=phase-relay OBJECTIVE=collect` | Plan and save a route using a declared objective |
+| `make custom-audit` | Solve and independently replay the original interchange corpus |
+| `make verify-replay` | Validate the existing demo against the independent interpreter |
+| `make test` | Dynamics, parser, cycle, and exhaustion checks |
+| `make bench` | Planner latency, search graph counters, timing slack, and a hand-authored baseline |
+| `make acceptance BUNDLE=.evidence/run-1` | Execute the frozen workload into a new directory |
+| `make verify BUNDLE=.evidence/run-1` | Validate an existing bundle and run the independent checks |
+| `make negative BUNDLE=.evidence/run-1` | Rehash tampered bundles and invoke the verifier |
+| `make docs` | Render the 12 Graphviz diagrams |
+| `make release TAG=v0.1.0-preview.1` | Stage source-bound archives and manifest at a clean matching tag |
+
+## Scope
+
+The catalog has 50 original finite tracks including 10 mixed tracks, 50 original interchange examples, 10 impossible fixtures, and the Clockwork Loop circuit. Official Geometry Dash levels and third-party community exports have no certified compatibility. See the [coverage matrix](docs/coverage.md) and [evidence index](docs/evidence.md) for preview gates and pending work.
+
+[Architecture](docs/architecture.md) · [Rules and interchange](docs/domain.md) · [Walkthroughs and recovery](docs/walkthroughs.md) · [Experiment plan](docs/experiment.md) · [Inventory](docs/inventory.md)

@@ -1,0 +1,16 @@
+digraph BeatPath {
+  graph [label="Bounded level intake", labelloc=t, bgcolor="#f5faf5", pad=.24, rankdir=TB, fontname="Helvetica", fontsize=17];
+  node [shape=box, style="rounded,filled", fillcolor="#e8f4e7", color="#4a7155", fontname="Helvetica", margin=".16,.09"];
+  edge [color="#527461", fontname="Helvetica", fontsize=10];
+  n0 [label="UTF-8 bytes"];
+  n1 [label="Size and JSON checks"];
+  n2 [label="Closed schema and IDs"];
+  n3 [label="Key references and limits"];
+  n4 [label="Canonical JSON"];
+  n5 [label="Spatial index"];
+  n0 -> n1;
+  n1 -> n2;
+  n2 -> n3;
+  n3 -> n4;
+  n4 -> n5;
+}
