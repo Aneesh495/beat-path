@@ -1,0 +1,73 @@
+name: Build and publish preview
+
+on:
+  push:
+    tags: ['v*-preview.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing preview tag to rebuild
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Confirm the exact source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "${RELEASE_TAG}^{commit}")"
+          git merge-base --is-ancestor HEAD origin/main
+          command -v google-chrome
+      - name: Build and verify a runnable archive
+        run: make release TAG="$RELEASE_TAG"
+      - name: Create or reuse draft and verify hosted asset bytes
+        run: |
+          set -euo pipefail
+          cd dist/release
+          sha256sum -c SHA256SUMS
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
+          else
+            gh release create "$RELEASE_TAG" --draft --prerelease --verify-tag               --title "Beat Path $RELEASE_TAG" --notes-file RELEASE_NOTES.md
+          fi
+          gh release upload "$RELEASE_TAG" beat-path-*-studio.tar.gz beat-path-*-evidence.tar.gz RELEASE_NOTES.md SHA256SUMS --clobber
+          mkdir hosted
+          gh release download "$RELEASE_TAG" --pattern '*' --dir hosted
+          cmp SHA256SUMS hosted/SHA256SUMS
+          (cd hosted && sha256sum -c SHA256SUMS)
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false --notes-file RELEASE_NOTES.md
+          gh release view "$RELEASE_TAG" --json tagName,url,isDraft,isPrerelease,publishedAt,assets > hosted-release.json
+          jq -e --arg tag "$RELEASE_TAG" '.tagName == $tag and .isDraft == false and .isPrerelease == true and (.assets | length) == 4' hosted-release.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-tag-verification
+          path: |
+            dist/release/evidence/acceptance/summary.json
+            dist/release/evidence/browser/browser.json
+            dist/release/hosted-release.json
+            dist/release.pending-*/evidence/*.txt
+            dist/release.pending-*/evidence/browser/browser.json
+          if-no-files-found: warn
+          retention-days: 7
