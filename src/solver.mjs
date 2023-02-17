@@ -1,5 +1,6 @@
-import { advance, initialState, stateKey } from './model.mjs';
-import { MAX_SIZE, MAX_X_STEP, MASKS } from './rules.mjs';
+import { initialState, stateKey } from './model.mjs';
+import { decision, stepDecision } from './decision.mjs';
+import { MAX_SIZE, MAX_X_STEP } from './rules.mjs';
 import { replay, timingSlack } from './replay.mjs';
 
 export const OBJECTIVES = ['events', 'time', 'collect', 'avoid'];
@@ -11,10 +12,11 @@ export function compareTuple(a, b) {
 }
 
 export function objectiveCost(objective, state, events) {
-  if (objective === 'collect') return [-state.score, events, state.tick];
-  if (objective === 'time') return [state.tick, events, -state.score];
+  const scoreCost = -state.score || 0;
+  if (objective === 'collect') return [scoreCost, events, state.tick];
+  if (objective === 'time') return [state.tick, events, scoreCost];
   if (objective === 'avoid') return [events, state.tick];
-  return [events, state.tick, -state.score];
+  return [events, state.tick, scoreCost];
 }
 
 function lowerBound(world, objective, state, events) {
@@ -68,16 +70,6 @@ function inputsOf(row) {
   return spans.reverse().flatMap(item => Array(item.count).fill(item.mask));
 }
 
-function runEdge(world, state, mask, count) {
-  let cursor = state;
-  let steps = 0;
-  while (steps < count && cursor.phase === 'live') {
-    cursor = advance(world, cursor, mask).state;
-    steps++;
-  }
-  return { state: cursor, steps };
-}
-
 export function attachRoute(world, root, row, objective) {
   const inputs = inputsOf(row);
   const played = replay(world, inputs, root);
@@ -104,7 +96,6 @@ export function* search(world, options = {}) {
   let exhausted = false;
   let interrupted = false;
   const failures = {};
-  const masks = MASKS[world.level.profile];
   while (frontier.length) {
     const layer = new Map();
     for (const row of frontier) {
@@ -115,14 +106,13 @@ export function* search(world, options = {}) {
       }
       if (tick >= world.level.horizon) continue;
       expanded++;
-      const available = tick % world.level.grid === 0 ? masks : [row.state.input];
-      const span = Math.min(world.level.grid - tick % world.level.grid, world.level.horizon - tick);
-      for (const mask of available) {
+      const { masks, span } = decision(world.level, row.state);
+      for (const mask of masks) {
         if (steps + span > budget) {
           interrupted = true;
           break;
         }
-        const result = runEdge(world, row.state, mask, span);
+        const result = stepDecision(world, row.state, mask, span);
         edges++;
         steps += result.steps;
         const state = result.state;

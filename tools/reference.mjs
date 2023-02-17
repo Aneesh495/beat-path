@@ -277,10 +277,11 @@ export function independentReplay(level, inputs) {
 }
 
 function tuple(objective, actor, events) {
-  if (objective === 'collect') return [-actor.score, events, actor.tick];
-  if (objective === 'time') return [actor.tick, events, -actor.score];
+  const scoreCost = -actor.score || 0;
+  if (objective === 'collect') return [scoreCost, events, actor.tick];
+  if (objective === 'time') return [actor.tick, events, scoreCost];
   if (objective === 'avoid') return [events, actor.tick];
-  return [events, actor.tick, -actor.score];
+  return [events, actor.tick, scoreCost];
 }
 
 function wins(candidate, best) {
