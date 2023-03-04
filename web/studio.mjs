@@ -1,12 +1,14 @@
 import { authored, circuit, custom, impossible, library, relay } from '../levels/index.mjs';
 import { cycleInputs } from '../levels/relay.mjs';
 import { active } from '../src/contacts.mjs';
-import { canonicalLevel, compileLevel, parseLevel } from '../src/level.mjs';
+import { canonicalLevel, compileLevel } from '../src/level.mjs';
 import { stateKey } from '../src/model.mjs';
-import { beatAt, decodeInputs, digest, makeRun, replay } from '../src/replay.mjs';
-import { HZ, RULES } from '../src/rules.mjs';
+import { beatAt, replay } from '../src/replay.mjs';
+import { HZ } from '../src/rules.mjs';
 import { OBJECTIVES } from '../src/solver.mjs';
 import { setupEditor } from './editor.mjs';
+import { downloadJson } from './files.mjs';
+import { decodeLink, encodeLink, readRun, RUN_FILE_LIMIT, serializeRun } from './run-file.mjs';
 import { BeatAudio } from './music.mjs';
 import { sceneRenderer } from './scene.mjs';
 import { transport } from './transport.mjs';
@@ -16,7 +18,7 @@ const audio = new BeatAudio();
 const draw = sceneRenderer(get('scene'));
 const formatter = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const labels = { exact: 'Exact route', feasible: 'Verified route', unsatisfiable: 'No legal route',
-  unresolved: 'Unresolved', cancelled: 'Cancelled', cycle: 'Cycle replay', shared: 'Shared replay', continuation: 'Verified continuation' };
+  unresolved: 'Unresolved', cancelled: 'Cancelled', cycle: 'Cycle replay', player: 'Player clear', shared: 'Shared replay', continuation: 'Verified continuation' };
 const icon = { input: 'input', token: 'token', hazard: 'hazard' };
 let world;
 let preview;
@@ -43,26 +45,33 @@ function ballPosition(tick) {
     (seconds % 60).toFixed(3).padStart(6, '0');
 }
 
-function repaint({ actor, actorKind, running, practicing }) {
+function repaint({ actor, actorKind, replayIsPlayer, running, practicing }) {
   const show = preview ?? actor;
   if (!show) return;
-  const ghost = running && actorKind === 'player' ? record?.states[actor.tick] : null;
+  const ghost = running && actorKind === 'player' && record?.states[actor.tick];
   draw(world, show, record, ghost);
   const state = preview ? 'INSPECTING' : show.phase !== 'live' ? show.phase.toUpperCase()
-    : running ? (actorKind === 'solver' ? 'SOLVER REPLAY' : practicing ? 'PRACTICE RUN' : 'PLAYER RUN') : show.tick ? 'PAUSED' : 'READY';
+    : running ? playbackLabel(actorKind, replayIsPlayer, practicing) : show.tick ? 'PAUSED' : 'READY';
   get('phase').textContent = state;
   get('avatar-label').textContent = show.avatars.map(body => body.mode.toUpperCase()).join(' + ');
   get('clock').textContent = ballPosition(show.tick);
   const body = show.avatars[0];
   get('scene').setAttribute('aria-label', 'Beat Path scene, primary at ' + body.x + ', ' + body.y);
   get('tick-readout').textContent = 'TICK ' + String(show.tick).padStart(3, '0');
-  get('model-note').textContent = ghost ? 'Light outline · solver' : record ? 'Dotted line · solver route' : 'Live model';
+  const author = record?.objective === 'player' ? 'player' : 'solver';
+  get('model-note').textContent = ghost ? 'Light outline · ' + author : record ? 'Dotted line · ' + author + ' route' : 'Live model';
   get('timeline-position').textContent = formatter.format(show.tick / HZ) + ' s';
   if (record && !preview) get('scrub').value = Math.min(show.tick, record.result.ticks);
-  get('replan').disabled = running || show.phase !== 'live' || actorKind !== 'player' || !actor.tick || game.current().practicing;
+  get('replan').disabled = running || actor.phase !== 'live' || actorKind !== 'player' || !actor.tick || practicing || world.level.kind !== 'finite';
+  get('use-clear').hidden = actorKind !== 'player' || actor.phase !== 'complete' || practicing || record?.objective === 'player';
 }
 
-const game = transport({ get, audio, repaint, message });
+function playbackLabel(actorKind, replayIsPlayer, practicing) {
+  if (actorKind === 'replay') return replayIsPlayer ? 'PLAYER REPLAY' : 'SOLVER REPLAY';
+  return practicing ? 'PRACTICE RUN' : 'PLAYER RUN';
+}
+
+const game = transport({ get, audio, repaint, message, clearInspection: () => { preview = null; } });
 
 function inspect(tick) {
   if (!record) return;
@@ -137,9 +146,9 @@ function renderTimeline() {
   }
 }
 
-function routeStatus(status, inputs = null) {
+function routeStatus(status, inputs = null, objective = get('objective').value) {
   preview = null;
-  record = inputs ? { ...replay(world, inputs), inputs } : null;
+  record = inputs ? { ...replay(world, inputs), inputs, objective } : null;
   const proof = get('proof');
   proof.textContent = labels[status] ?? status;
   proof.classList.toggle('alert', ['unresolved', 'unsatisfiable', 'cancelled'].includes(status));
@@ -148,6 +157,7 @@ function routeStatus(status, inputs = null) {
   get('route-score').textContent = record?.result.score ?? '·';
   get('replay').disabled = !record;
   get('share').disabled = !record;
+  get('save-run').disabled = !record;
   renderTimeline();
   repaint(game.current());
 }
@@ -290,43 +300,64 @@ get('alternate').addEventListener('click', () => {
   beginPlanning(false);
 });
 get('replan').addEventListener('click', () => beginPlanning(true));
-get('play').addEventListener('click', () => { preview = null; repaint(game.current()); });
-get('reset').addEventListener('click', () => { preview = null; repaint(game.current()); });
+get('use-clear').addEventListener('click', () => {
+  const { actor, actorKind, practicing, recorded } = game.current();
+  if (actorKind !== 'player' || actor.phase !== 'complete' || practicing) return;
+  stopPlanning();
+  routeStatus('player', recorded.slice(), 'player');
+  message('Player clear ready to share');
+});
 get('replay').addEventListener('click', () => {
   if (!record) return;
   preview = null;
   message('');
-  game.playRoute(record.inputs);
+  game.playRoute(record.inputs, record.objective === 'player');
 });
 get('scrub').addEventListener('input', event => inspect(Number(event.target.value)));
 new ResizeObserver(() => { if (activeTab === 'studio') repaint(game.current()); }).observe(get('viewport'));
 
-function encode(text) {
-  const bytes = new TextEncoder().encode(text);
-  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-}
+const currentRun = () => serializeRun({ level: world?.level, source, record, imported });
 
-function decode(encoded) {
-  if (!/^[a-zA-Z0-9_-]{1,24000}$/.test(encoded)) throw new Error('Invalid share data');
-  const bytes = Uint8Array.from(atob(encoded.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0));
-  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+async function openRun(text) {
+  const played = await readRun(text, source, library);
+  openLevel(played.level, played.imported, false);
+  if (played.run.objective !== 'player') get('objective').value = played.run.objective;
+  selectTab('studio');
+  routeStatus('shared', played.inputs, played.run.objective);
+  message('Shared replay verified');
 }
 
 get('share').addEventListener('click', async () => {
   try {
-    if (!record || !source) throw new Error('Source identity unavailable');
-    const current = record;
-    const level = world.level;
-    const objective = get('objective').value;
-    const canonical = canonicalLevel(level);
-    const levelHash = await digest(canonical);
-    const run = await makeRun({ level, levelHash, source, inputs: current.inputs, objective, record: current });
-    const text = JSON.stringify({ run, custom: imported ? canonical : null });
-    if (text.length > 9000) throw new Error('Share is too large for a link. Export the level from Level lab.');
     const url = new URL(location.href);
-    url.hash = 'run=' + encode(text);
+    url.hash = 'run=' + encodeLink(await currentRun());
     await navigator.clipboard.writeText(url.href);
     message('Source-bound run link copied');
+  } catch (error) {
+    message(error.message);
+  }
+});
+
+get('save-run').addEventListener('click', async () => {
+  const id = world?.level.id;
+  try {
+    downloadJson(await currentRun(), id + '.beat-run.json');
+    get('run-file-actions').hidePopover();
+    message('Source-bound run file saved');
+  } catch (error) {
+    message(error.message);
+  }
+});
+
+get('open-run').addEventListener('click', () => get('run-input').click());
+get('run-input').addEventListener('change', async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  get('run-file-actions').hidePopover();
+  try {
+    if (file.size > RUN_FILE_LIMIT) throw new Error('Run file exceeds the byte limit');
+    await openRun(await file.text());
   } catch (error) {
     message(error.message);
   }
@@ -371,22 +402,7 @@ async function loadLink() {
     return;
   }
   try {
-    const { run, custom } = JSON.parse(decode(location.hash.slice(5)));
-    if (run.rules !== RULES || run.source !== source || !OBJECTIVES.includes(run.objective)) {
-      throw new Error('Replay source or rules mismatch');
-    }
-    const level = custom === null ? library.find(item => item.id === run.level) : parseLevel(custom);
-    if (!level || level.id !== run.level || await digest(canonicalLevel(level)) !== run.levelHash) {
-      throw new Error('Replay level identity mismatch');
-    }
-    const inputs = decodeInputs(run.inputs, level);
-    const played = replay(compileLevel(level), inputs);
-    if (JSON.stringify(run.result) !== JSON.stringify(played.result) ||
-        await digest(JSON.stringify(played.trace)) !== run.traceHash) throw new Error('Replay trace mismatch');
-    openLevel(level, custom !== null, false);
-    get('objective').value = run.objective;
-    routeStatus('shared', inputs);
-    message('Shared replay verified');
+    await openRun(decodeLink(location.hash.slice(5)));
   } catch (error) {
     openLevel(relay);
     message(error.message);

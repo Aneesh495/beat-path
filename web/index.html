@@ -49,12 +49,14 @@
             <button class="primary" id="play"><span aria-hidden="true">▶</span> Play track</button>
             <button id="replay">Replay route</button>
             <button class="square" id="reset" aria-label="Reset the track" title="Reset the track">↻</button>
+            <button id="use-clear" hidden>Inspect my clear</button>
             <div class="touch" aria-label="Touch controls"><button class="pad" id="left-pad" aria-label="Move left">←</button><button class="pad" id="right-pad" aria-label="Move right">→</button><button class="pad" id="hold-pad" aria-label="Hold action">Action</button></div>
             <div class="key-hints"><kbd>Space</kbd> Action <kbd>←</kbd><kbd>→</kbd> Move</div>
           </div>
         </section>
         <section class="timeline panel" aria-labelledby="timeline-title">
-          <div class="section-top"><div><h2 id="timeline-title">Route timeline</h2><span id="sample-label">Ready to inspect</span></div><button id="share" class="quiet">Copy run link</button></div>
+          <div class="section-top"><div><h2 id="timeline-title">Route timeline</h2><span id="sample-label">Ready to inspect</span></div><div class="run-tools"><button id="share" class="quiet">Copy run link</button><button id="run-files" class="quiet" popovertarget="run-file-actions">Run files</button></div></div>
+          <div id="run-file-actions" popover><button id="save-run">Save run file</button><button id="open-run">Open run file</button><input type="file" id="run-input" accept=".json,application/json" hidden></div>
           <div class="ruler" id="ruler"><span class="ruler-line" aria-hidden="true"></span><div id="markers"></div><input aria-label="Inspect route tick" id="scrub" type="range" min="0" max="1" value="0"></div>
           <div class="ruler-bottom"><div><span class="legend input"></span> Input <span class="legend trigger"></span> Trigger <span class="legend token"></span> Token <span class="legend hazard"></span> Shutter active</div><span id="timeline-position">0.00 s</span></div>
         </section>

@@ -1,6 +1,7 @@
 import { canonicalLevel, parseLevel } from '../src/level.mjs';
 import { BYTE_LIMIT, MODES, TYPES } from '../src/rules.mjs';
 import { digest } from '../src/replay.mjs';
+import { downloadJson } from './files.mjs';
 
 const slot = 'beat-path.editor.1';
 const geometries = ['x', 'y', 'w', 'h'];
@@ -8,15 +9,6 @@ const defaultValue = {
   mode: MODES[0], gravity: 'flip', speed: 3, dual: 'mirror',
   size: 3, tempo: 2, camera: 12, pad: 9, token: 1, loop: 8
 };
-
-function download(text, filename) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const anchor = document.createElement('a');
-  anchor.download = filename;
-  anchor.href = url;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function canonicalText(level) {
   return JSON.stringify(JSON.parse(canonicalLevel(level)), null, 2) + '\n';
@@ -45,6 +37,7 @@ export function setupEditor(get, playtest) {
   const type = get('object-type');
   const status = get('import-status');
   const message = get('lab-message');
+  let pendingSave = Promise.resolve();
   for (const kind of TYPES) type.add(new Option(kind, kind));
 
   function fields(level) {
@@ -116,7 +109,7 @@ export function setupEditor(get, playtest) {
   }));
   get('download').addEventListener('click', attempt(() => {
     const level = parseLevel(source.value);
-    download(canonicalText(level), level.id + '.beat.json');
+    downloadJson(canonicalText(level), level.id + '.beat.json');
   }));
   get('playtest').addEventListener('click', attempt(() => {
     const level = parseLevel(source.value);
@@ -124,10 +117,14 @@ export function setupEditor(get, playtest) {
   }));
   get('save').addEventListener('click', attempt(async () => {
     const text = canonicalLevel(parseLevel(source.value));
-    const hash = await digest(text);
-    const prior = JSON.parse(localStorage.getItem(slot) ?? 'null');
-    localStorage.setItem(slot, JSON.stringify({ version: 1, current: { text, hash },
-      prior: prior?.version === 1 ? prior.current : null }));
+    const save = pendingSave.then(async () => {
+      const hash = await digest(text);
+      const prior = JSON.parse(localStorage.getItem(slot) ?? 'null');
+      localStorage.setItem(slot, JSON.stringify({ version: 1, current: { text, hash },
+        prior: prior?.version === 1 ? prior.current : null }));
+    });
+    pendingSave = save.catch(() => {});
+    await save;
     message.textContent = 'Draft saved in this browser';
   }));
   get('reopen').addEventListener('click', attempt(async () => {
