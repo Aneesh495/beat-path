@@ -7,7 +7,7 @@ const keys = new Map([
   ['ArrowLeft', INPUT.LEFT], ['KeyA', INPUT.LEFT], ['ArrowRight', INPUT.RIGHT], ['KeyD', INPUT.RIGHT]
 ]);
 
-export function transport({ get, audio, repaint, message }) {
+export function transport({ get, audio, repaint, message, clearInspection }) {
   let world;
   let actor;
   let checkpoint;
@@ -16,6 +16,7 @@ export function transport({ get, audio, repaint, message }) {
   let frame;
   let route;
   let actorKind = 'player';
+  let replayIsPlayer = false;
   let running = false;
   let recorded = [];
   let practicing = false;
@@ -24,7 +25,7 @@ export function transport({ get, audio, repaint, message }) {
   let queued = 0;
 
   function current() {
-    return { actor, checkpoint, running, actorKind, recorded, practicing };
+    return { actor, checkpoint, running, actorKind, replayIsPlayer, recorded, practicing };
   }
 
   function refresh() {
@@ -41,6 +42,7 @@ export function transport({ get, audio, repaint, message }) {
 
   function reset({ refreshScene = true } = {}) {
     stop();
+    clearInspection();
     actor = initialState(world);
     actorKind = 'player';
     checkpoint = null;
@@ -68,18 +70,19 @@ export function transport({ get, audio, repaint, message }) {
     lastTime = now;
     while (accumulator + .001 >= tickDuration && running) {
       accumulator -= tickDuration;
-      const command = actorKind === 'solver' ? route[actor.tick] : selectMask();
+      const command = actorKind === 'replay' ? route[actor.tick] : selectMask();
       if (command === undefined) {
         stop();
         break;
       }
       const tick = advance(world, actor, command, true);
-      recorded.push(command);
+      if (actorKind === 'player' && !practicing && world.level.kind === 'finite') recorded.push(command);
       actor = tick.state;
       if (tick.events.some(event => event.type === 'checkpoint')) checkpoint = actor;
-      if (actor.phase !== 'live' || actorKind === 'solver' && actor.tick === route.length) stop();
+      if (actor.phase !== 'live' || actorKind === 'replay' && actor.tick === route.length) stop();
       if (actor.phase === 'dead') message('Collision at ' + tick.hazard.replaceAll('-', ' '));
-      if (actor.phase === 'complete') message(actorKind === 'solver' ? 'Solver replay complete' :
+      if (actor.phase === 'complete') message(actorKind === 'replay' ?
+        (replayIsPlayer ? 'Player replay complete' : 'Solver replay complete') :
         practicing ? 'Practice clear from checkpoint' : 'Track complete');
     }
     audio.schedule();
@@ -88,6 +91,7 @@ export function transport({ get, audio, repaint, message }) {
   }
 
   function start() {
+    clearInspection();
     running = true;
     accumulator = 0;
     lastTime = undefined;
@@ -116,7 +120,7 @@ export function transport({ get, audio, repaint, message }) {
 
   window.addEventListener('keydown', event => {
     if (get('studio').hidden || event.ctrlKey || event.metaKey || event.altKey ||
-        event.target?.closest('input,textarea,select,button,a')) return;
+        event.target?.closest?.('input,textarea,select,button,a')) return;
     if (keys.has(event.code)) {
       event.preventDefault();
       if (!down.has(event.code)) queued |= keys.get(event.code);
@@ -168,9 +172,10 @@ export function transport({ get, audio, repaint, message }) {
       clearInput();
       reset();
     },
-    playRoute(inputs) {
+    playRoute(inputs, player = false) {
       reset({ refreshScene: false });
-      actorKind = 'solver';
+      actorKind = 'replay';
+      replayIsPlayer = player;
       route = inputs;
       start();
     },

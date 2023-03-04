@@ -46,17 +46,20 @@ async function buildRun(level, objective) {
   return { ...manifest, run, trace: record.trace, timeline: record.timeline, slack: route.slack, cost: route.cost };
 }
 
-async function verifyRun(file, level) {
+async function verifyRun(file, levelReference) {
   const evidence = JSON.parse(await readBounded(file, 16_000_000));
-  const { run } = evidence;
-  if (run?.rules !== RULES || run.source !== activeSource() || run.level !== level.id ||
-      run.levelHash !== sha(canonicalLevel(level)) || !OBJECTIVES.includes(run.objective)) {
-    throw new Error('Run source, rules or level mismatch');
+  const { run, custom } = evidence;
+  if (run?.rules !== RULES || run.source !== activeSource() || ![...OBJECTIVES, 'player'].includes(run.objective)) {
+    throw new Error('Run source or rules mismatch');
   }
+  const portable = Object.hasOwn(evidence, 'custom');
+  const id = portable ? run.level : levelReference ?? run.level;
+  const level = portable && custom !== null ? parseLevel(custom) : (await getLevel(id)).level;
+  if (run.level !== level.id || run.levelHash !== sha(canonicalLevel(level))) throw new Error('Run level mismatch');
   const input = decodeInputs(run.inputs, level);
   const independent = independentReplay(level, input);
-  assert.equal(independent.result.phase, 'complete');
-  assert.deepEqual(evidence.trace, independent.trace);
+  assert.equal(independent.result.phase, level.kind === 'finite' ? 'complete' : 'live');
+  if (!portable || evidence.trace !== undefined) assert.deepEqual(evidence.trace, independent.trace);
   assert.equal(run.traceHash, sha(json(independent.trace)));
   for (const [field, value] of Object.entries(independent.result)) assert.equal(run.result[field], value, field);
   assert.deepEqual(run.result, replay(compileLevel(level), input).result);
@@ -106,8 +109,7 @@ try {
     if (path) await writeAtomic(path, evidence);
     console.log(json({ provenance, ...evidence, trace: path ? undefined : evidence.trace }));
   } else if (command === 'verify-replay') {
-    const { level } = await getLevel(parameter ?? relay.id);
-    console.log(json(await verifyRun(reference ?? '.evidence/demo.json', level)));
+    console.log(json(await verifyRun(reference ?? '.evidence/demo.json', parameter)));
   } else if (command === 'custom-audit') {
     const intake = reference ? [await getLevel(reference)] : custom.map(level => ({ level, provenance: 'independently-authored' }));
     const rows = [];
