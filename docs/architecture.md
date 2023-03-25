@@ -9,7 +9,7 @@ The studio and tools share one canonical level parser and production transition 
 | [Canonical input](../src/level.mjs) | Closed schema, referential validation, canonical bytes and x-bucket index |
 | [Dynamics](../src/model.mjs) | Avatar state, sensors, terminal conditions and trace events |
 | [Motion](../src/movement.mjs), [contacts](../src/contacts.mjs) | Mode update, piecewise swept contacts, moving hazard tests |
-| [Solver](../src/solver.mjs) | Exact frontier search, bounds, beam refinement and continuation |
+| [Solver](../src/solver.mjs), [refinement planner](../src/abstraction.mjs) | Exact frontier search, bounds, beam refinement, continuation and counterexample-guided abstraction |
 | [Browser transport](../web/transport.mjs) | 60 Hz tick accumulation, keyboard/touch, replay and practice |
 | [Original sound](../web/music.mjs) | Synthesized score and scheduling tied to AudioContext |
 | [Reference interpreter](../tools/reference.mjs) | All-object scans, rational contacts, pixel stepping and reverse graph proof |
@@ -33,6 +33,12 @@ The event lower bound is the existing count. The time lower bound uses maximum a
 Beam search limits memory by ranking exact candidates and diversifying a coarser position and mode abstraction. Coarse states never stand in for exact dynamics. A failed narrow run triggers width and granularity refinement. Each candidate outcome is replayed through exact transitions before reporting. The reference search constructs the complete tick graph for small profiles, then propagates optimal cost backward from terminal states. Replay of larger witnesses certifies feasibility.
 
 ![Proof paths](diagrams/07-proof.svg)
+
+The separate refinement planner retains all reachable exact decisions within its state and tick budgets. It initially groups live states by clock, previous mask, selected mode and body properties. Terminal groups preserve score and finish tick. Every concrete edge has a corresponding abstract edge with the same input-change cost. The minimum abstract cost therefore bounds the concrete optimum below.
+
+The planner follows the minimum-cost abstract path from the precise spawn state. When a representative transition cannot be reproduced, it splits the source block into states that enable the requested successor and those that do not. Each split preserves every concrete transition and eliminates that particular edge for the observed prefix. A concrete clear attaining the abstract minimum is exact. An empty abstract reachability set proves infeasibility once graph construction completes. Resource exhaustion returns unresolved. This audit path materializes the concrete graph before refinement and has no claimed speed advantage over the default planner.
+
+The verifier independently replays both prefixes of each counterexample and checks their one-decision successors. It recomputes the partition transcript and matches the optimality and infeasibility results against the separate backward reference graph. Limits cover the state graph, simulation steps, number of splits and cumulative quotient-edge scans.
 
 Continuations start with the exact observed model state including elapsed tick, mode changes and input mask. Successful suffixes are cached by objective and state within the unchanged level. Combining the browser’s input prefix with a planned suffix is replayed from spawn and labeled a continuation. No prior checkpoint restore enters that proof.
 

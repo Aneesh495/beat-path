@@ -6,7 +6,7 @@ Replaying with the planner’s physics alone can repeat a defect in movement or 
 
 ## Decision
 
-Use full object scans, pixel nudge for physical contacts and rational comparisons for hazards in the reference model. Propagate optimal terminal costs backward on small graphs.
+Use full object scans, pixel nudge for physical contacts and rational comparisons for hazards in the reference model. Propagate optimal terminal costs backward on small graphs. In the separate refinement planner, use counterexample prefixes to split exact predecessor groups, with a verified abstract cost bound before claiming optimality.
 
 ## Consequence
 
