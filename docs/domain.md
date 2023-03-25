@@ -47,4 +47,4 @@ Rectangles, authored amount ranges and documented conditions are the supported t
 
 ## Witness and versioning
 
-A run carries the exact source commit, engine rule version, canonical level digest, objective, run-length encoded masks, result and trace digest. Browser sharing replays and verifies all fields. Local editor storage uses version 1 with current and previous checksum-validated copies. Files from another rules version require explicit translation into this schema.
+A run carries the exact source commit, engine rule version, canonical level digest, objective, run-length encoded masks, result and trace digest. The browser accepts a link or a portable run file after checking source identity, level identity, terminal outcome and trace digest. A portable run may carry an embedded custom level. A first-attempt player clear uses the player label, and checkpoint practice cannot be exported as a first attempt. Local editor storage uses version 1 with current and previous checksum-validated copies. Files from another rules version require explicit translation into this schema.
