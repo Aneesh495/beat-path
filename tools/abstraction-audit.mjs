@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { library } from '../levels/index.mjs';
 import { solveWithRefinement } from '../src/abstraction.mjs';
@@ -119,11 +120,31 @@ async function verify(file) {
   return { source: record.source, cases: auditCases.length, spurious, exact, infeasible, unresolved: auditCases.length - exact - infeasible };
 }
 
+async function rejectTampering(file) {
+  const original = await readFile(file);
+  const certificate = JSON.parse(original);
+  const counterexample = certificate.rows[0].proof.counterexamples[0];
+  counterexample.actual.next[9][0][1]++;
+  const scratch = file + '.counterexample-control-' + process.pid;
+  await writeFile(scratch, json(certificate) + '\n', { flag: 'wx' });
+  try {
+    const result = spawnSync(process.execPath, [import.meta.filename, 'verify', scratch], { encoding: 'utf8', timeout: 15_000 });
+    assert.equal(result.status, 1, 'The verifier accepted a forged transition');
+    assert.match(result.stderr, /Counterexample transition mismatch/);
+    return { control: 'forged-concrete-counterexample', exitCode: result.status, stderr: result.stderr.trim(),
+      originalDigest: sha(original), alteredDigest: sha(await readFile(scratch)) };
+  } finally {
+    await unlink(scratch);
+  }
+}
+
 const [action, target, id, objective] = process.argv.slice(2);
 const file = resolve(target ?? '.evidence/abstraction.json');
 try {
   if (action === 'verify') {
     console.log(json(await verify(file)));
+  } else if (action === 'negative') {
+    console.log(json(await rejectTampering(file)));
   } else if (action === 'audit') {
     const rows = await runSelected(file, auditCases, 'frozen');
     console.log(json({ cases: rows.map((row, index) => ({ ...auditCases[index], outcome: row.proof.outcome,
@@ -134,7 +155,7 @@ try {
     console.log(json({ level: id, outcome: row.proof.outcome, reason: row.proof.reason,
       steps: row.proof.stats.steps, splits: row.proof.counterexamples.length, cost: row.witness?.cost ?? null, file }));
   } else {
-    throw new Error('Expected audit, verify or solve');
+    throw new Error('Expected audit, verify, solve or negative');
   }
 } catch (error) {
   console.error(error.message);
