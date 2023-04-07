@@ -27,7 +27,11 @@ for (const [tool, args, logfile] of [
   ['make', ['acceptance', 'BUNDLE=' + join(evidence, 'acceptance')], 'acceptance.txt'],
   ['make', ['verify', 'BUNDLE=' + join(evidence, 'acceptance')], 'verification.txt'],
   ['make', ['negative', 'BUNDLE=' + join(evidence, 'acceptance'), 'EVIDENCE=' + evidence], 'negative.txt'],
-  [process.execPath, ['tools/browser-check.mjs', 'dist/studio', join(evidence, 'browser')], 'browser.txt'],
+  ['make', ['abstraction-audit', 'ABSTRACTION=' + join(evidence, 'abstraction.json')], 'abstraction-audit.txt'],
+  ['make', ['verify-abstraction', 'ABSTRACTION=' + join(evidence, 'abstraction.json')], 'abstraction-verification.json'],
+  [process.execPath, ['tools/abstraction-audit.mjs', 'negative', join(evidence, 'abstraction.json')], 'abstraction-negative.json'],
+  [process.execPath, ['tools/browser-check.mjs', 'dist/studio', join(evidence, 'browser'), join(evidence, 'demo.json')], 'browser.txt'],
+  [process.execPath, ['tools/cli.mjs', 'verify-replay', join(evidence, 'browser', 'portable-draft.beat-run.json')], 'portable-run-verification.json'],
   ['make', ['soak', 'DURATION=8', 'SOAK=' + join(evidence, 'circuit-pilot')], 'circuit-pilot.txt'],
   ['make', ['verify-soak', 'SOAK=' + join(evidence, 'circuit-pilot')], 'circuit-verification.txt']
 ]) {
@@ -44,7 +48,9 @@ for (const [tool, args, logfile] of [
 
 const summary = await verifyBundle(join(evidence, 'acceptance'));
 const browser = JSON.parse(await readFile(join(evidence, 'browser', 'browser.json'), 'utf8'));
-if (summary.source !== head || browser.source !== head || browser.exitCode || browser.observations.length < 7) {
+const abstraction = JSON.parse(await readFile(join(evidence, 'abstraction-verification.json'), 'utf8'));
+if (summary.source !== head || browser.source !== head || browser.exitCode || browser.observations.length < 9 ||
+    abstraction.source !== head || abstraction.spurious < 1) {
   throw new Error('Browser or replay gate failed on the tagged source');
 }
 
@@ -52,7 +58,7 @@ const studio = 'beat-path-' + tag + '-studio.tar.gz';
 const data = 'beat-path-' + tag + '-evidence.tar.gz';
 const names = [studio, data, 'RELEASE_NOTES.md'];
 const metadata = {
-  tag, source: head, acceptance: summary, browserScenarios: browser.observations.length,
+  tag, source: head, acceptance: summary, abstraction, browserScenarios: browser.observations.length,
   built: new Date().toISOString(), node: process.version, git: git('--version'),
   github: process.env.GITHUB_RUN_ID && { run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT } || null
 };
@@ -68,7 +74,10 @@ const notes = [
   '- ' + summary.denominator + ' frozen jobs. ' + summary.witnesses + ' witnesses replayed and ' +
     summary.independentProofs + ' independent exact checks.',
   '- ' + browser.observations.length + ' real Chrome scenarios with ready, split, clear and mobile captures.',
-  '- Nine evidence rejection controls and a separately measured 8-second 60 Hz circuit pilot.',
+  '- ' + abstraction.cases + ' abstraction audit cases with ' + abstraction.spurious +
+    ' independently checked counterexamples. Two budget-limited cases remained unresolved in that planner.',
+  '- The browser replayed the exact demo file and a portable player clear. The independent interpreter verified both.',
+  '- Ten evidence rejection controls and a separately measured 8-second 60 Hz circuit pilot.',
   '',
   '## Open gates', '',
   '- Full 24-hour normal-clock circuit evidence.',

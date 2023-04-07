@@ -6,9 +6,10 @@ BUNDLE ?= .evidence/acceptance
 EVIDENCE ?= .evidence
 DURATION ?= 86400
 SOAK ?= $(EVIDENCE)/soak
-TAG ?= v0.1.0-preview.1
+TAG ?= v0.1.0-preview.2
+ABSTRACTION ?= $(EVIDENCE)/abstraction.json
 
-.PHONY: bootstrap doctor build test play level-check solve custom-audit verify-replay demo bench acceptance verify negative browser docs soak verify-soak release
+.PHONY: bootstrap doctor build test play level-check solve custom-audit verify-replay demo bench acceptance verify negative solve-abstract abstraction-audit verify-abstraction browser docs soak verify-soak release
 
 bootstrap: doctor
 	@$(NODE) -e 'console.log("No application dependency installation is required.")'
@@ -54,8 +55,17 @@ verify:
 negative:
 	@$(NODE) tools/negative.mjs "$(BUNDLE)" "$(EVIDENCE)/negative.json"
 
-browser: build
-	@$(NODE) tools/browser-check.mjs dist/studio "$(EVIDENCE)/browser"
+solve-abstract:
+	@$(NODE) tools/abstraction-audit.mjs solve "$(ABSTRACTION)" "$(LEVEL)" "$(OBJECTIVE)"
+
+abstraction-audit:
+	@$(NODE) tools/abstraction-audit.mjs audit "$(ABSTRACTION)"
+
+verify-abstraction:
+	@$(NODE) tools/abstraction-audit.mjs verify "$(ABSTRACTION)"
+
+browser: build demo
+	@$(NODE) tools/browser-check.mjs dist/studio "$(EVIDENCE)/browser" "$(RUN)"
 
 docs:
 	@$(NODE) tools/docs.mjs

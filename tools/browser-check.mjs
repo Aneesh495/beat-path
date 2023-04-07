@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { openServer } from './serve.mjs';
+import { makeLevel } from '../src/level.mjs';
 import { openChrome, eventually } from './chrome.mjs';
 
 const root = resolve(process.argv[2] ?? 'dist/studio');
 const evidence = resolve(process.argv[3] ?? '.evidence/browser');
 await mkdir(evidence, { recursive: true });
+const demoPath = resolve(process.argv[4] ?? '.evidence/demo.json');
 const build = JSON.parse(await readFile(join(root, 'web', 'version.json'), 'utf8'));
 const server = await openServer({ root, port: 0 });
 const observations = [];
@@ -32,6 +34,11 @@ try {
   const select = (id, value) => evaluate(element(id) + '.value=' + JSON.stringify(value) + ';' +
     element(id) + '.dispatchEvent(new Event("change",{bubbles:true}));');
   const navigate = async url => call('Page.navigate', { url });
+  const setFile = async (id, file) => {
+    const document = await call('DOM.getDocument');
+    const node = await call('DOM.querySelector', { nodeId: document.root.nodeId, selector: '#' + id });
+    await call('DOM.setFileInputFiles', { files: [file], nodeId: node.nodeId });
+  };
   const reload = async () => {
     await evaluate('window.__beforeReload=1');
     await call('Page.reload', { ignoreCache: true });
@@ -157,9 +164,7 @@ try {
   const valid = await evaluate(element('source') + '.value');
   const malformed = join(evidence, 'invalid-input.beat.json');
   await writeFile(malformed, valid.replace('"type": "key"', '"type": "runScript"'));
-  const document = await call('DOM.getDocument');
-  const node = await call('DOM.querySelector', { nodeId: document.root.nodeId, selector: '#file' });
-  await call('DOM.setFileInputFiles', { files: [malformed], nodeId: node.nodeId });
+  await setFile('file', malformed);
   await awaitText('lab-message', 'object return-latch');
   await evaluate(element('source') + '.value=' + JSON.stringify(valid.replace('Return Key', 'Browser Draft')) + ';' +
     element('source') + '.dispatchEvent(new Event("input",{bubbles:true}));');
@@ -172,10 +177,83 @@ try {
   await click('lab-tab');
   await click('reopen');
   await awaitText('lab-message', 'Reopened saved draft');
+  await evaluate(element('source') + '.value=' + element('source') +
+    '.value.replace("Browser Draft","Damaged Draft");' +
+    element('source') + '.dispatchEvent(new Event("input",{bubbles:true}));');
+  await click('save');
+  await awaitText('lab-message', 'Draft saved');
+  await evaluate('(() => { const key="beat-path.editor.1"; const row=JSON.parse(localStorage.getItem(key));' +
+    'row.current.hash="corrupted"; localStorage.setItem(key,JSON.stringify(row)); })()');
+  await click('reopen');
+  await awaitText('lab-message', 'Recovered the previous draft');
   await click('playtest');
   await awaitText('level-title', 'Browser Draft');
   await awaitText('track-category', 'IMPORTED');
-  observe('invalid import, object editing, save/reload, playtest', { object: 'object-1', label: await text('track-category') });
+  observe('invalid import, object editing, save/reload, playtest', {
+    object: 'object-1', label: await text('track-category'), recovered: 'prior checksum-valid draft'
+  });
+
+  const demo = JSON.parse(await readFile(demoPath, 'utf8')).run;
+  assert.equal(demo.source, build.source);
+  const releasedRun = join(evidence, 'phase-relay.beat-run.json');
+  await writeFile(releasedRun, JSON.stringify({ run: demo, custom: null }) + '\n');
+  await setFile('run-input', releasedRun);
+  await awaitText('proof', 'Shared replay');
+  await awaitText('notice', 'Shared replay verified');
+  await click('replay');
+  await awaitText('phase', 'COMPLETE');
+  assert.equal(await text('tick-readout'), 'TICK ' + demo.result.ticks);
+  await shot('phase-relay-packaged-witness.png');
+  observe('recorded release witness played in browser', {
+    source: demo.source, traceHash: demo.traceHash, inputs: demo.inputs, terminalTick: demo.result.ticks
+  });
+
+  const portableSource = join(evidence, 'player-fixture.beat.json');
+  const level = makeLevel({ id: 'portable-draft', title: 'Portable Draft', length: 44, horizon: 50,
+    objects: Array.from({ length: 150 }, (_, index) =>
+      ({ id: 'upper-note-' + index, type: 'token', x: 10 + index % 28, y: 16 + index % 12, w: 1, h: 1, value: 1 })) });
+  await writeFile(portableSource, JSON.stringify(level));
+  await click('lab-tab');
+  await setFile('file', portableSource);
+  await awaitText('import-status', 'Imported');
+  await click('playtest');
+  await awaitText('level-title', 'Portable Draft');
+  await click('play');
+  await awaitText('phase', 'COMPLETE');
+  await click('use-clear');
+  await awaitText('proof', 'Player clear');
+  await click('share');
+  await awaitText('notice', 'Run exceeds the link limit');
+  await call('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: evidence });
+  await click('run-files');
+  await click('save-run');
+  await awaitText('notice', 'Source-bound run file saved');
+  const recorded = join(evidence, 'portable-draft.beat-run.json');
+  const file = await eventually(async () => {
+    try { return await readFile(recorded, 'utf8'); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; return null; }
+  }, 'downloaded player run');
+  const witness = JSON.parse(file);
+  assert.ok(Buffer.byteLength(file) > 9000);
+  assert.equal(witness.run.source, build.source);
+  assert.equal(witness.run.objective, 'player');
+  assert.equal(witness.run.result.phase, 'complete');
+  await select('levels', 'broken-meter');
+  await awaitText('level-title', 'Broken Meter');
+  await setFile('run-input', recorded);
+  await awaitText('proof', 'Shared replay');
+  await click('replay');
+  await awaitText('notice', 'Player replay complete');
+  assert.equal(await text('tick-readout'), 'TICK ' + String(witness.run.result.ticks).padStart(3, '0'));
+  const tamperedRun = join(evidence, 'forged-run.beat-run.json');
+  await writeFile(tamperedRun, JSON.stringify({ ...witness, run: { ...witness.run, traceHash: '0'.repeat(64) } }));
+  await setFile('run-input', tamperedRun);
+  await awaitText('notice', 'Replay trace mismatch');
+  assert.equal(await text('level-title'), 'Portable Draft');
+  observe('portable player clear and round-trip replay', {
+    bytes: Buffer.byteLength(file), traceHash: witness.run.traceHash, terminalTick: witness.run.result.ticks,
+    tamperedTrace: 'rejected'
+  });
 
   await metric(390, 844, true);
   await call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
