@@ -38,7 +38,8 @@ for (const [tool, args, logfile] of [
   console.log(logfile);
   let output;
   try {
-    output = run(tool, args, { timeout: 130000, maxBuffer: 16_000_000, stdio: ['ignore', 'pipe', 'pipe'] });
+    const commandArgs = tool === 'make' ? ['--no-print-directory', ...args] : args;
+    output = run(tool, commandArgs, { timeout: 130000, maxBuffer: 16_000_000, stdio: ['ignore', 'pipe', 'pipe'] });
   } catch (error) {
     await writeFile(join(evidence, logfile), String(error.stdout ?? '') + '\n' + String(error.stderr ?? ''));
     throw error;
