@@ -44,12 +44,18 @@ export async function openChrome(scratch) {
     if (closed) return;
     closed = true;
     socket?.close();
+    for (const { reject, timer } of pending.values()) {
+      clearTimeout(timer);
+      reject(new Error('Chrome session closed'));
+    }
+    pending.clear();
     if (browser.exitCode === null && browser.signalCode === null && browser.pid) {
       const exited = new Promise(resolve => browser.once('exit', resolve));
       browser.kill('SIGTERM');
       await Promise.race([exited, wait(3000, null, { ref: false })]);
       if (browser.exitCode === null && browser.signalCode === null) browser.kill('SIGKILL');
     }
+    browser.stderr.destroy();
     await rm(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 
@@ -71,7 +77,7 @@ export async function openChrome(scratch) {
         if (error.code !== 'ENOENT') throw error;
         return null;
       }
-    }, 'DevTools');
+    }, 'DevTools', 18_000);
     const endpoint = await fetch('http://127.0.0.1:' + port + '/json/list').then(response => response.json());
     socket = new WebSocket(endpoint.find(entry => entry.type === 'page').webSocketDebuggerUrl);
     await new Promise((resolve, reject) => {
@@ -94,6 +100,7 @@ export async function openChrome(scratch) {
     return { request, close, errors, stderr: () => stderr };
   } catch (error) {
     await close();
-    throw error;
+    const detail = stderr.trim();
+    throw detail ? new Error(error.message + '\nChrome stderr:\n' + detail, { cause: error }) : error;
   }
 }

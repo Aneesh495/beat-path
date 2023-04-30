@@ -38,7 +38,7 @@ Open **Level lab** to import bounded Beat Path JSON or edit the current source. 
 | `make verify BUNDLE=.evidence/run-1` | Validate an existing bundle and run the independent checks |
 | `make negative BUNDLE=.evidence/run-1` | Rehash tampered bundles and invoke the verifier |
 | `make docs` | Render the 12 Graphviz diagrams |
-| `make release TAG=v0.1.0-preview.3` | Stage source-bound archives and manifest at a clean matching tag |
+| `make release TAG=v0.1.0-preview.4` | Stage source-bound archives and manifest at a clean matching tag |
 
 ## Scope
 
