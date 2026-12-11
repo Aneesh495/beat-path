@@ -1,0 +1,4 @@
+dist/
+.evidence/
+node_modules/
+.DS_Store
