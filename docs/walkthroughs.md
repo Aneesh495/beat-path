@@ -2,11 +2,15 @@
 
 ## See the split in Phase Relay
 
-Run `make demo` to save the legal input sequence and independently replay it. Run `make play`. Select the **mirror on** entry in the route log to inspect both avatars at tick 52. The shaded shutter intervals use the hazard's authored period and phase. **Replay route** should end at tick 116. The [course definition](../levels/relay.mjs) has the shutter geometry and portal order. [The browser scenario](../tools/browser-check.mjs) captures both the split and the actual terminal scene.
+Run `make demo` to save the legal input sequence and independently replay it. Run `make play`. Select the **mirror on** entry in the route log to inspect both avatars at tick 52. The shaded shutter intervals use the hazard's authored period and phase. **Replay route** should end at tick 116. The [course definition](../levels/relay.mjs) has the shutter geometry and portal order. [The browser scenario](../tools/browser-check.mjs) captures the split and loads the exact released witness from its portable run file before playing it to the terminal tick.
 
 ## Inspect score and timing independently
 
 Run `make solve OBJECTIVE=collect RUN=.evidence/collect.json` and `make solve OBJECTIVE=avoid RUN=.evidence/avoid.json`. Inspect both files for their mask spans and score. Verify each using `make verify-replay RUN=...`. In the studio, change the objective to see the route log update. The [objective evaluator](../src/solver.mjs) and [reference reverse graph](../tools/reference.mjs) use independently implemented comparisons. Timing slack checks perturb one input edge at a time by one decision grid unit in each direction.
+
+## Audit a spurious abstract route
+
+Run `make abstraction-audit verify-abstraction`. In the resulting JSON, inspect a Phase Relay counterexample. The actual prefix and the representative prefix reach the same abstract block. The next mask takes them to different successor blocks. The planner splits that predecessor along the exact states that enable the proposed target. See [the planner](../src/abstraction.mjs) and [the independent verifier](../tools/abstraction-audit.mjs).
 
 ## Build a level from an original track
 

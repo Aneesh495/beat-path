@@ -18,25 +18,27 @@ make verify-replay
 make browser
 ```
 
-The command-line demo writes `.evidence/demo.json` with source and level identity, legal input spans, trace, trigger log, objective, and local timing perturbations. The browser campaign captures the ready scene, dual state, actual clear, and mobile layout. Published evidence includes the screenshots and observed browser results.
+The command-line demo writes `.evidence/demo.json` with source and level identity, legal input spans, trace, trigger log, objective, and local timing perturbations. The browser campaign loads the exact saved demo witness and captures its live clear. The release includes the portable Phase Relay run, browser observations, and desktop and mobile screenshots.
 
 ## Author and verify
 
-Open **Level lab** to import bounded Beat Path JSON or edit the current source. Use the object inspector for geometry and type. Conditions, movement settings, and provenance fields are editable in the source pane. **Save draft** stores a checksum-bound current and previous version in this browser. **Apply & playtest** validates and invalidates the old planner and route. Imported provenance is shown as unreviewed.
+Open **Level lab** to import bounded Beat Path JSON or edit the current source. Use the object inspector for geometry and type. Conditions, movement settings, and provenance fields are editable in the source pane. **Save draft** stores a checksum-bound current and previous version in this browser. **Apply & playtest** validates and invalidates the old planner and route. Imported provenance is shown as unreviewed. After a first-attempt clear, choose **Inspect my clear**, then **Run files** to save or open a source-bound replay. A run file embeds its imported level definition and works when the trace exceeds the URL limit.
 
 | Command | Result |
 | --- | --- |
 | `make level-check` | Parse and hash the catalog. Set `INPUT=path.json` to check an external file |
 | `make solve LEVEL=phase-relay OBJECTIVE=collect` | Plan and save a route using a declared objective |
 | `make custom-audit` | Solve and independently replay the original interchange corpus |
-| `make verify-replay` | Validate the existing demo against the independent interpreter |
+| `make verify-replay` | Validate a saved demo or portable run against the independent interpreter |
+| `make solve-abstract LEVEL=phase-relay OBJECTIVE=avoid` | Use bounded counterexample-guided refinement on a catalog level |
+| `make abstraction-audit verify-abstraction` | Generate and independently verify the frozen refinement evidence |
 | `make test` | Dynamics, parser, cycle, and exhaustion checks |
 | `make bench` | Planner latency, search graph counters, timing slack, and a hand-authored baseline |
 | `make acceptance BUNDLE=.evidence/run-1` | Execute the frozen workload into a new directory |
 | `make verify BUNDLE=.evidence/run-1` | Validate an existing bundle and run the independent checks |
 | `make negative BUNDLE=.evidence/run-1` | Rehash tampered bundles and invoke the verifier |
 | `make docs` | Render the 12 Graphviz diagrams |
-| `make release TAG=v0.1.0-preview.1` | Stage source-bound archives and manifest at a clean matching tag |
+| `make release TAG=v0.1.0-preview.2` | Stage source-bound archives and manifest at a clean matching tag |
 
 ## Scope
 
