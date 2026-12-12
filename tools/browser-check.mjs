@@ -286,5 +286,8 @@ try {
     process.exitCode = 1;
   } else console.log('Browser:', observations.length, 'scenarios passed at source', build.source);
   await browser?.close();
-  server.server.close();
+  await new Promise(resolve => {
+    server.server.close(resolve);
+    server.server.closeAllConnections();
+  });
 }
