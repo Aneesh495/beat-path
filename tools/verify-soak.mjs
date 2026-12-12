@@ -31,7 +31,7 @@ assert.equal(finish.exitCode, 0);
 assert.equal(finish.status, start.seconds === 86400 ? 'completed' : 'pilot');
 assert.equal(finish.ticks, start.wanted);
 assert.equal(finish.laps, start.seconds);
-assert.ok(finish.actualWallMs >= start.seconds * 1000 - 3);
+assert.ok(finish.actualWallMs >= start.seconds * 1000);
 assert.ok(finish.monotonicMs >= start.seconds * 1000 - .05);
 assert.ok(Math.abs(Date.parse(finish.finished) - Date.parse(start.started) - finish.actualWallMs) <= 20);
 assert.ok(finish.maxLagMs <= 1000 && finish.maxGapMs <= 1200);
