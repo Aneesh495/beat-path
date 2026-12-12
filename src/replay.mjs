@@ -30,7 +30,7 @@ export function traceRow(state) {
   return [
     state.tick, state.input, state.phase, state.score, state.keys.toString(16), state.collected.toString(16),
     state.checkpoint, state.camera, state.laps,
-    state.avatars.map(body => [body.x, body.y, body.vy, body.g, body.mode, body.speed,
+    state.avatars.map(body => [body.x, body.y, body.vy || 0, body.g, body.mode, body.speed,
       body.size, Number(body.grounded), body.used.toString(16), Number(body.air), body.tempo])
   ];
 }

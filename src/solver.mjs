@@ -1,5 +1,5 @@
 import { advance, initialState, stateKey } from './model.mjs';
-import { MAX_X_STEP, MASKS } from './rules.mjs';
+import { MAX_SIZE, MAX_X_STEP, MASKS } from './rules.mjs';
 import { replay, timingSlack } from './replay.mjs';
 
 export const OBJECTIVES = ['events', 'time', 'collect', 'avoid'];
@@ -18,7 +18,7 @@ export function objectiveCost(objective, state, events) {
 }
 
 function lowerBound(world, objective, state, events) {
-  const remaining = Math.max(0, world.level.length - state.avatars[0].x);
+  const remaining = Math.max(0, world.level.length - Math.max(state.avatars[0].x, MAX_SIZE));
   const tick = state.tick + Math.ceil(remaining / MAX_X_STEP);
   return objectiveCost(objective, { score: world.totalScore, tick }, events);
 }
