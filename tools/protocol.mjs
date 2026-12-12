@@ -34,8 +34,16 @@ export function expected(job) {
   return job.proof ? 'exact' : 'witness';
 }
 
+const repositoryRoot = new URL('../', import.meta.url);
+
 export function activeSource() {
-  return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  // Resolve the commit from this checkout, not from the caller's working directory,
+  // so the CLI records the same source when it is run from somewhere else.
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repositoryRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    throw new Error('Cannot determine the source commit: git is unavailable or this checkout has no git history');
+  }
 }
 
 export function sha(data) {
