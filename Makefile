@@ -6,7 +6,7 @@ BUNDLE ?= .evidence/acceptance
 EVIDENCE ?= .evidence
 DURATION ?= 86400
 SOAK ?= $(EVIDENCE)/soak
-TAG ?= v0.1.0-preview.2
+TAG ?= v0.1.0-preview.3
 ABSTRACTION ?= $(EVIDENCE)/abstraction.json
 
 .PHONY: bootstrap doctor build test play level-check solve custom-audit verify-replay demo bench acceptance verify negative solve-abstract abstraction-audit verify-abstraction browser docs soak verify-soak release
