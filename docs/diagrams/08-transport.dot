@@ -1,0 +1,17 @@
+digraph BeatPath {
+  graph [label="Shared browser transport", labelloc=t, bgcolor="#f5faf5", pad=.24, rankdir=TB, fontname="Helvetica", fontsize=17];
+  node [shape=box, style="rounded,filled", fillcolor="#e8f4e7", color="#4a7155", fontname="Helvetica", margin=".16,.09"];
+  edge [color="#527461", fontname="Helvetica", fontsize=10];
+  n0 [label="Keyboard and touch"];
+  n1 [label="Solver mask witness"];
+  n2 [label="Transport accumulator"];
+  n3 [label="Hybrid transition"];
+  n4 [label="Canvas and timeline"];
+  n5 [label="Practice checkpoint"];
+  n0 -> n2;
+  n1 -> n2;
+  n2 -> n3;
+  n3 -> n4;
+  n3 -> n5;
+  n5 -> n2 [label="restore"];
+}
