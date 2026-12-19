@@ -17,10 +17,27 @@ async function readBounded(location, cap) {
   return readFile(location, 'utf8');
 }
 
+// A reference is a catalog id or a level file. Anything else is named as an
+// unknown level instead of surfacing the filesystem lookup of a relative path.
+async function readLevelFile(id) {
+  const location = resolve(id);
+  let info;
+  try {
+    info = await stat(location);
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+      throw new Error('Unknown level id or missing level file: ' + id);
+    }
+    throw error;
+  }
+  if (!info.isFile() || info.size > BYTE_LIMIT) throw new Error('Input is not a bounded regular file');
+  return readFile(location, 'utf8');
+}
+
 async function getLevel(id) {
   const built = library.find(level => level.id === id);
   if (built) return { level: built, provenance: 'catalog-original' };
-  return { level: parseLevel(await readBounded(resolve(id), BYTE_LIMIT)), provenance: 'unreviewed' };
+  return { level: parseLevel(await readLevelFile(id)), provenance: 'unreviewed' };
 }
 
 async function writeAtomic(filename, data) {
@@ -47,7 +64,15 @@ async function buildRun(level, objective) {
 }
 
 async function verifyRun(file, levelReference) {
-  const evidence = JSON.parse(await readBounded(file, 16_000_000));
+  let evidence;
+  try {
+    evidence = JSON.parse(await readBounded(file, 16_000_000));
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') throw new Error('Replay evidence not found: ' + file);
+    if (error instanceof SyntaxError) throw new Error('Replay evidence is not valid JSON: ' + file);
+    throw error;
+  }
+  if (evidence === null || typeof evidence !== 'object') throw new Error('Replay evidence must be a JSON object: ' + file);
   const { run, custom } = evidence;
   if (run?.rules !== RULES || run.source !== activeSource() || ![...OBJECTIVES, 'player'].includes(run.objective)) {
     throw new Error('Run source or rules mismatch');
@@ -90,8 +115,12 @@ function benchmark() {
     p95Ms: quantile(entries.map(row => row.wallMs), .95), baseline: { level: small.id, handAuthored: compared, independent: baseline }, entries };
 }
 
+const usage = 'Expected level-check, solve, demo, verify-replay, custom-audit or bench';
+
 try {
-  if (command === 'level-check') {
+  if (command === '--help' || command === '-h' || command === 'help') {
+    console.log(usage);
+  } else if (command === 'level-check') {
     const levels = reference ? [await getLevel(reference)] : library.map(level => ({ level, provenance: 'catalog-original' }));
     const ids = new Set();
     for (const { level } of levels) {
@@ -124,7 +153,7 @@ try {
     }
     console.log(json({ attempted: rows.length, completed: rows.filter(row => row.result?.phase === 'complete').length, rows }));
   } else if (command === 'bench') console.log(json(benchmark()));
-  else throw new Error('Expected level-check, solve, demo, verify-replay, custom-audit or bench');
+  else throw new Error(usage);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
