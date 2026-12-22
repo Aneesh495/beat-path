@@ -19,7 +19,11 @@ function inspectorObject(level, get) {
 }
 
 function edit(level, get, type, previous) {
-  const fields = Object.fromEntries(geometries.map(key => [key, Number(get('object-' + key).value)]));
+  const fields = Object.fromEntries(geometries.map(key => {
+    const value = String(get('object-' + key).value).trim();
+    if (!value) throw new Error('Object ' + key + ' is required');
+    return [key, Number(value)];
+  }));
   const id = previous?.id ?? Array.from({ length: 257 }, (_, index) => 'object-' + String(index + 1))
     .find(id => !level.objects.some(item => item.id === id));
   const value = previous?.type === type ? previous.value : defaultValue[type];
