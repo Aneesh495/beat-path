@@ -6,6 +6,11 @@ import { replay, timingSlack } from './replay.mjs';
 export const OBJECTIVES = ['events', 'time', 'collect', 'avoid'];
 const STEP_LIMIT = 2_000_000;
 
+function checkedBudget(value) {
+  if (!Number.isSafeInteger(value) || value < 1) throw new RangeError('Invalid planner budget');
+  return Math.min(STEP_LIMIT, value);
+}
+
 export function compareTuple(a, b) {
   for (let index = 0; index < a.length; index++) if (a[index] !== b[index]) return a[index] - b[index];
   return 0;
@@ -83,7 +88,8 @@ export function attachRoute(world, root, row, objective) {
 
 export function* search(world, options = {}) {
   const { objective = 'events', strategy = 'exact', width = 48, root = initialState(world) } = options;
-  const budget = Math.min(STEP_LIMIT, Math.max(1, options.budget ?? 300000));
+  const budget = checkedBudget(options.budget ?? 300000);
+  if (strategy === 'beam' && (!Number.isSafeInteger(width) || width < 1)) throw new RangeError('Invalid beam width');
   if (!OBJECTIVES.includes(objective) || !['exact', 'beam'].includes(strategy)) throw new Error('Invalid planner options');
   if (world.level.kind !== 'finite' || root.phase !== 'live') throw new Error('Planner needs a live finite level');
   let frontier = [{ state: root, parent: null, events: 0 }];
@@ -158,9 +164,9 @@ export function solve(world, options) {
 }
 
 export function refine(world, options = {}) {
-  const total = options.budget ?? 240000;
-  const initial = solve(world, { ...options, strategy: 'beam', width: 24, budget: Math.floor(total / 4) });
-  if (initial.route) return { ...initial, attempts: [initial.stats] };
+  const total = checkedBudget(options.budget ?? 240000);
+  const initial = solve(world, { ...options, strategy: 'beam', width: 24, budget: Math.max(1, Math.floor(total / 4)) });
+  if (initial.route || initial.stats.steps === total) return { ...initial, attempts: [initial.stats] };
   const second = solve(world, { ...options, strategy: 'beam', width: 112, budget: total - initial.stats.steps });
   return { ...second, attempts: [initial.stats, second.stats] };
 }
