@@ -121,3 +121,10 @@ test('planner rejects invalid resource limits and refinement respects a single t
   const result = refine(world, { budget: 1 });
   assert.ok(result.attempts.reduce((sum, run) => sum + run.steps, 0) <= 1);
 });
+
+test('moving hazard envelopes respect the same horizontal track margin as static objects', () => {
+  const base = {id:'moving-margin',title:'Moving margin',length:100,grid:1};
+  const hazard = travel => object('edge-arm','hazard',116,30,5,5,{motion:{axis:'x',travel,halfPeriod:3}});
+  assert.doesNotThrow(() => makeLevel({...base,objects:[hazard(4)]}));
+  assert.throws(() => makeLevel({...base,objects:[hazard(5)]}), /motion.travel/);
+});

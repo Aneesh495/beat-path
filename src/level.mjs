@@ -89,7 +89,7 @@ function object(raw, index, level) {
     if (type !== 'hazard') fault(at + '.motion', 'motion is only supported on hazards');
     const motion = record(item.motion, at + '.motion', ['axis', 'travel', 'halfPeriod']);
     const axis = option(motion.axis, ['x', 'y'], at + '.motion.axis');
-    const max = axis === 'x' ? 48 : level.floor - y - out.h;
+    const max = axis === 'x' ? Math.min(48, level.length + 25 - x - out.w) : level.floor - y - out.h;
     out.motion = {
       axis,
       travel: number(motion.travel, 1, max, at + '.motion.travel'),
