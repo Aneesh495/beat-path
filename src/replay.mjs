@@ -12,6 +12,8 @@ export function encodeInputs(inputs) {
 }
 
 export function decodeInputs(encoded, level, cap = level.kind === 'finite' ? level.horizon : HEARTBEAT_LIMIT) {
+  const maximum = level.kind === 'finite' ? level.horizon : HEARTBEAT_LIMIT;
+  if (!Number.isSafeInteger(cap) || cap < 0 || cap > maximum) throw new Error('Invalid replay input cap');
   if (!Array.isArray(encoded) || encoded.length > cap) throw new Error('Invalid encoded input list');
   const inputs = [];
   for (const pair of encoded) {
