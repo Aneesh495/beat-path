@@ -53,3 +53,17 @@ for (const { seed, horizon, objects } of cases) {
     }
   });
 }
+
+test('decoder custom cap may narrow but never exceed the level or absolute heartbeat limit', async () => {
+  const {decodeInputs} = await import('../src/replay.mjs');
+  const finite = makeLevel({id:'bounded',title:'Bounded',length:12,horizon:4});
+  assert.deepEqual(decodeInputs([[4,0]],finite,4),[0,0,0,0]);
+  assert.throws(()=>decodeInputs([[5,0]],finite,5),/cap|limit/i);
+  for (const cap of [NaN,Infinity,-1,1.5]) {
+    assert.throws(()=>decodeInputs([[1,0]],finite,cap),/cap|limit/i);
+  }
+  assert.throws(()=>decodeInputs([[4,0]],finite,3),/Invalid input run/);
+  assert.deepEqual(decodeInputs([],finite,0),[]);
+  const circuit = {...finite,kind:'circuit'};
+  assert.throws(()=>decodeInputs([[1,0]],circuit,3601),/cap|limit/i);
+});
