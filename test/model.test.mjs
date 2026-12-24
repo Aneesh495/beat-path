@@ -107,3 +107,17 @@ test('circuit returns to an identical discrete state and clock phase', () => {
   assert.deepEqual(result.trace, independentReplay(circuit, cycleInputs).trace);
   assert.equal(recurrence(circuit, { ...result.state, tick: 61 }, result.states[0]), false);
 });
+
+test('planner rejects invalid resource limits and refinement respects a single tick budget', async () => {
+  const { refine } = await import('../src/solver.mjs');
+  const world = compileLevel(makeLevel({ id: 'budget-check', title: 'Budget check', grid: 1, length: 30 }));
+  for (const budget of [NaN, Infinity, -1, 0, 1.5, '3']) {
+    assert.throws(() => solve(world, { budget }), /budget/i);
+    assert.throws(() => refine(world, { budget }), /budget/i);
+  }
+  for (const width of [0, -1, NaN, Infinity, 1.5]) {
+    assert.throws(() => solve(world, { strategy: 'beam', width }), /width/i);
+  }
+  const result = refine(world, { budget: 1 });
+  assert.ok(result.attempts.reduce((sum, run) => sum + run.steps, 0) <= 1);
+});
