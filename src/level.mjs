@@ -198,6 +198,9 @@ function interval(start, end) {
 }
 
 export function compileLevel(level) {
+  // Derive the spatial index, rules and nested object records from one
+  // validated snapshot; editor changes must not mutate an existing world.
+  level = parse(level);
   const objects = level.objects.map((item, index) => ({ ...item, bit: 1n << BigInt(index), index }));
   const ids = new Map(objects.map(item => [item.id, item]));
   const cells = new Map();
