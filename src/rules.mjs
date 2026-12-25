@@ -10,7 +10,7 @@ export const TYPES = Object.freeze([
   'tempo', 'camera', 'checkpoint', 'token', 'key', 'loop'
 ]);
 export const INPUT = Object.freeze({ HOLD: 1, LEFT: 2, RIGHT: 4 });
-export const MASKS = Object.freeze({ auto: [0, 1], directed: [0, 1, 2, 3, 4, 5] });
+export const MASKS = Object.freeze({ auto: Object.freeze([0, 1]), directed: Object.freeze([0, 1, 2, 3, 4, 5]) });
 export const HEARTBEAT_LIMIT = 3600;
 export const OBJECT_LIMIT = 256;
 export const BYTE_LIMIT = 192_000;
