@@ -4,6 +4,8 @@ import { join, resolve } from 'node:path';
 import { activeSource, json, sha } from './protocol.mjs';
 import { verifyBundle } from './verify.mjs';
 
+try {
+
 const tag = process.argv[2];
 if (!/^v\d+\.\d+\.\d+-preview\.\d+$/.test(tag ?? '')) throw new Error('A preview tag is required by this release profile');
 const run = (tool, args, options = {}) => execFileSync(tool, args, { encoding: 'utf8', ...options }).trim();
@@ -95,3 +97,8 @@ await writeFile(join(stage, 'SHA256SUMS'), sums.join('\n') + '\n');
 const destination = resolve('dist', 'release');
 await rename(stage, destination);
 console.log(destination, head);
+} catch (error) {
+  const reason = error && error.message ? error.message : String(error);
+  console.error('' + reason);
+  process.exitCode = 1;
+}
