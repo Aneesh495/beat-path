@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compileLevel, makeLevel, parseLevel } from '../src/level.mjs';
-import { advance, initialState } from '../src/model.mjs';
+import { advance, initialState, stateKey } from '../src/model.mjs';
 import { replay, recurrence, timingSlack } from '../src/replay.mjs';
 import { BYTE_LIMIT, MODES } from '../src/rules.mjs';
 import { solve, incrementalPlanner } from '../src/solver.mjs';
@@ -127,4 +127,13 @@ test('moving hazard envelopes respect the same horizontal track margin as static
   const hazard = travel => object('edge-arm','hazard',116,30,5,5,{motion:{axis:'x',travel,halfPeriod:3}});
   assert.doesNotThrow(() => makeLevel({...base,objects:[hazard(4)]}));
   assert.throws(() => makeLevel({...base,objects:[hazard(5)]}), /motion.travel/);
+});
+
+test('absolute fictional game state keys preserve lap counts but recurrence keys do not', () => {
+  const world=compileLevel(makeLevel({id:'key-laps',title:'Key laps'}));
+  const state=initialState(world);
+  const other={...state,laps:state.laps+1};
+  assert.notEqual(stateKey(state),stateKey(other));
+  assert.equal(stateKey(state,false),stateKey(other,false));
+  assert.equal(stateKey(state),stateKey({...state}));
 });
