@@ -3,7 +3,10 @@ import { actionLabel, HEARTBEAT_LIMIT, HZ, MASKS, RULES } from './rules.mjs';
 
 export function encodeInputs(inputs) {
   const output = [];
+  let count = 0;
   for (const mask of inputs) {
+    if (!MASKS.directed.includes(mask)) throw new Error('Invalid input mask');
+    if (++count > HEARTBEAT_LIMIT) throw new Error('Replay exceeds input limit');
     const last = output.at(-1);
     if (last?.[1] === mask) last[0]++;
     else output.push([1, mask]);
