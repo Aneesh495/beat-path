@@ -11,6 +11,8 @@ import { HZ } from '../src/rules.mjs';
 import { activeSource, describeHost, json, sha, storageLimit } from './protocol.mjs';
 import { independentReplay } from './reference.mjs';
 
+try {
+
 const seconds = Number(process.argv[2] ?? 86400);
 if (!Number.isSafeInteger(seconds) || seconds < 3 || seconds > 86400) throw new Error('Soak must be 3 to 86400 seconds');
 const folder = resolve(process.argv[3] ?? '.evidence/soak');
@@ -104,3 +106,8 @@ await writeFile(join(folder, 'finish.pending'), json(result) + '\n');
 await rename(join(folder, 'finish.pending'), join(folder, 'finish.json'));
 console.log(json(result));
 process.exitCode = exitCode;
+} catch (error) {
+  const reason = error && error.code ? error.code : (error && error.message ? error.message : String(error));
+  console.error('' + reason);
+  process.exitCode = 1;
+}

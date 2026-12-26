@@ -8,6 +8,8 @@ import { HZ } from '../src/rules.mjs';
 import { activeSource, json, sha, storageLimit } from './protocol.mjs';
 import { independentReplay } from './reference.mjs';
 
+try {
+
 const folder = resolve(process.argv[2] ?? '.evidence/soak');
 const read = async (name, cap) => {
   const path = join(folder, name);
@@ -58,3 +60,8 @@ while (remaining >= 120) {
 hash.update(lap.repeat(remaining));
 assert.equal(hash.digest('hex'), finish.normalizedTrace);
 console.log(json({ source, result: finish.status, seconds: finish.seconds, ticks: finish.ticks, heartbeatIntervals: intervals.length }));
+} catch (error) {
+  const reason = error && error.code ? error.code : (error && error.message ? error.message : String(error));
+  console.error('Could not verify soak evidence: ' + reason);
+  process.exitCode = 1;
+}

@@ -79,3 +79,19 @@ test('negative controls report a missing evidence directory on one line', () => 
   assert.match(result.stderr, /^Could not run negative controls: ENOENT/);
   assert.equal(result.stderr.trim().split('\n').length, 1, result.stderr);
 });
+
+test('soak rejects an invalid duration on one line', () => {
+  const soak = fileURLToPath(new URL('../tools/soak.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [soak, '/no/such'], { encoding: 'utf8', timeout: 20000 });
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stderr.trim(), 'Soak must be 3 to 86400 seconds');
+  assert.doesNotMatch(result.stderr, /\n\s+at /);
+});
+
+test('verify-soak reports a missing evidence directory on one line', () => {
+  const verify = fileURLToPath(new URL('../tools/verify-soak.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [verify, '/no/such'], { encoding: 'utf8', timeout: 20000 });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /^Could not verify soak evidence: ENOENT/);
+  assert.doesNotMatch(result.stderr, /\n\s+at /);
+});
