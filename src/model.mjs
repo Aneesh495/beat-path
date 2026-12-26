@@ -27,6 +27,8 @@ function signatureAvatar(avatar) {
 export function stateKey(state, includeTick = true) {
   return [includeTick ? state.tick : '', state.input, state.phase, state.keys.toString(36),
     state.collected.toString(36), state.score, state.camera, state.checkpoint ?? '',
+    // Absolute keys retain progress; relative recurrence intentionally quotients laps.
+    includeTick ? state.laps : '',
     ...state.avatars.map(signatureAvatar)].join('/');
 }
 
