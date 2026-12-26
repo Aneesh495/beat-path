@@ -95,3 +95,15 @@ test('verify-soak reports a missing evidence directory on one line', () => {
   assert.match(result.stderr, /^Could not verify soak evidence: ENOENT/);
   assert.doesNotMatch(result.stderr, /\n\s+at /);
 });
+
+test('browser-check reports a missing evidence directory on one line', () => {
+  const tool = fileURLToPath(new URL('../tools/browser-check.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [tool, '/no/such'], { encoding: 'utf8', timeout: 20000 });
+  plainFailure(result, /^Could not check browser evidence: ENOENT/);
+});
+
+test('package-release reports a missing preview tag on one line', () => {
+  const tool = fileURLToPath(new URL('../tools/package-release.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [tool], { encoding: 'utf8', timeout: 20000 });
+  plainFailure(result, /^A preview tag is required by this release profile$/);
+});

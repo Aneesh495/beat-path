@@ -5,6 +5,8 @@ import { openServer } from './serve.mjs';
 import { makeLevel } from '../src/level.mjs';
 import { openChrome, eventually } from './chrome.mjs';
 
+try {
+
 const root = resolve(process.argv[2] ?? 'dist/studio');
 const evidence = resolve(process.argv[3] ?? '.evidence/browser');
 await mkdir(evidence, { recursive: true });
@@ -290,4 +292,9 @@ try {
     server.server.close(resolve);
     server.server.closeAllConnections();
   });
+}
+} catch (error) {
+  const reason = error && error.message ? error.message : String(error);
+  console.error('Could not check browser evidence: ' + reason);
+  process.exitCode = 1;
 }
