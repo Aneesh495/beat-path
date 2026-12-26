@@ -63,3 +63,19 @@ test('a demo run still verifies', () => {
   const verified = run('verify-replay', out, 'phase-relay');
   assert.equal(verified.status, 0, verified.stderr);
 });
+
+test('acceptance reports an unwritable evidence directory on one line', () => {
+  const acceptance = fileURLToPath(new URL('../tools/acceptance.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [acceptance, '/no/such/dir/out'], { encoding: 'utf8', timeout: 20000 });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /^Could not write acceptance evidence: EACCES/);
+  assert.equal(result.stderr.trim().split('\n').length, 1, result.stderr);
+});
+
+test('negative controls report a missing evidence directory on one line', () => {
+  const negative = fileURLToPath(new URL('../tools/negative.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [negative, '/no/such/dir/out'], { encoding: 'utf8', timeout: 20000 });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /^Could not run negative controls: ENOENT/);
+  assert.equal(result.stderr.trim().split('\n').length, 1, result.stderr);
+});

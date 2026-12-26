@@ -5,6 +5,8 @@ import { resolve, join, dirname } from 'node:path';
 import { writeManifest } from './bundle.mjs';
 import { json, rollup, sha } from './protocol.mjs';
 
+try {
+
 const original = resolve(process.argv[2] ?? '.evidence/acceptance');
 const output = resolve(process.argv[3] ?? '.evidence/negative.json');
 await mkdir(dirname(output), { recursive: true });
@@ -51,3 +53,8 @@ try {
   await rm(scratch, { recursive: true, force: true });
 }
 console.log(outcomes.length + ' verifier rejection controls passed');
+} catch (error) {
+  const reason = error && error.code ? error.code : (error && error.message ? error.message : String(error));
+  console.error('Could not run negative controls: ' + reason);
+  process.exitCode = 1;
+}

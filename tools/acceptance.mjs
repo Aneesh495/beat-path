@@ -9,6 +9,8 @@ import { writeManifest } from './bundle.mjs';
 import { backwardAudit } from './reference.mjs';
 import { activeSource, describeHost, expected, jobKey, jobs, json, PLAN_BUDGET, PROOF_BUDGET, rollup, sha, workload } from './protocol.mjs';
 
+try {
+
 const destination = resolve(process.argv[2] ?? '.evidence/acceptance');
 const stage = destination + '.pending-' + process.pid;
 await mkdir(dirname(stage), { recursive: true });
@@ -66,3 +68,8 @@ await writeManifest(stage);
 await rename(stage, destination);
 console.log(json(summary));
 process.exitCode = summary.exitCode;
+} catch (error) {
+  const reason = error && error.code ? error.code : (error && error.message ? error.message : String(error));
+  console.error('Could not write acceptance evidence: ' + reason);
+  process.exitCode = 1;
+}
