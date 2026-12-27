@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { affineAlignment } from '../src/symbol-alignment.mjs';
+
+// Independently generate all literal monotone scripts, then score each
+// maximal same-direction gap run as a single block.
+function scripts(m, n) {
+  if (!m && !n) return [''];
+  return [
+    ...(m && n ? scripts(m-1,n-1).map(s=>'D'+s) : []),
+    ...(m ? scripts(m-1,n).map(s=>'L'+s) : []),
+    ...(n ? scripts(m,n-1).map(s=>'R'+s) : [])
+  ];
+}
+function literalCost(script, a, b, costs) {
+  let i=0, j=0, cost=0;
+  for (const block of script.match(/D|L+|R+/g) ?? []) {
+    if (block === 'D') {
+      cost += a[i++] === b[j++] ? 0 : costs.substitution;
+    } else {
+      cost += costs.open + block.length * costs.extend;
+      if (block[0] === 'L') i += block.length;
+      else j += block.length;
+    }
+  }
+  assert.equal(i,a.length); assert.equal(j,b.length);
+  return cost;
+}
+function words(max) {
+  const all=[[]];
+  for (let n=1;n<=max;n++) for (let mask=0;mask<1<<n;mask++) {
+    all.push(Array.from({length:n},(_,i)=>mask>>i&1));
+  }
+  return all;
+}
+const schemes = [
+  {substitution:2,open:2,extend:1},
+  {substitution:6,open:0,extend:1},
+  {substitution:0,open:0,extend:0},
+  {substitution:3,open:4,extend:0}
+];
+test('exact affine alignment costs and counts match literal scripts',()=>{
+  for(const a of words(3)) for(const b of words(3)) for(const costs of schemes) {
+    const values=scripts(a.length,b.length).map(s=>literalCost(s,a,b,costs));
+    const best=Math.min(...values),count=BigInt(values.filter(x=>x===best).length);
+    const result=affineAlignment(a,b,costs);
+    assert.equal(result.status,'exact');
+    assert.equal(result.cost,best);
+    assert.equal(result.count,count);
+  }
+});
+test('large zero-cost family has independently checked Delannoy count and explicit cap',()=>{
+  const n=64, zero={substitution:0,open:0,extend:0};
+  const counts=Array.from({length:n+1},()=>Array(n+1).fill(1n));
+  for(let i=1;i<=n;i++) for(let j=1;j<=n;j++) {
+    counts[i][j]=counts[i-1][j]+counts[i][j-1]+counts[i-1][j-1];
+  }
+  const a=Array(n).fill(0),b=Array(n).fill(1),result=affineAlignment(a,b,zero);
+  assert.equal(result.status,'exact');
+  assert.equal(result.cost,0);
+  assert.equal(result.count,counts[n][n]);
+  assert.ok(result.count>2n**128n);
+  assert.deepEqual(affineAlignment(a,b,zero,result.work),result);
+  const unknown=affineAlignment(a,b,zero,result.work-1);
+  assert.equal(unknown.status,'unknown');
+  assert.equal('cost' in unknown,false);
+  assert.equal('count' in unknown,false);
+  assert.deepEqual(affineAlignment([],[],zero,0),{status:'exact',work:0,cost:0,count:1n});
+});
+test('reject malformed symbols, costs and work bounds',()=>{
+  assert.throws(()=>affineAlignment([0,,1],[]));
+  assert.throws(()=>affineAlignment([-1],[]));
+  assert.throws(()=>affineAlignment([Infinity],[]));
+  assert.throws(()=>affineAlignment(Array(129).fill(0),[]));
+  assert.throws(()=>affineAlignment([],[],{substitution:-1,open:0,extend:0}));
+  assert.throws(()=>affineAlignment([],[],schemes[0],-1));
+});
