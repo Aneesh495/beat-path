@@ -35,3 +35,17 @@ counts of earlier optimal successors. Both reject invalid/incomplete scripts,
 nonoptimal transitions and out-of-range ranks rather than silently returning
 partial scripts. BigInt ranks can select the first, last, or an interior
 script in the huge zero-cost Delannoy family without materializing it.
+
+## Detached affine-alignment recurrence
+
+A canonical JSON certificate includes the two artificial words, cost
+parameters, transition count and every suffix state in ascending index and
+previous-operation order. Counts are exact decimal strings. The replay
+verifier checks every terminal and each state recurrence independently,
+including the work total, rather than invoking the producer. Any omission,
+tampering, malformed count, or noncanonical encoding is rejected. The
+64×64 zero-cost control carries 12,675 states and certifies the exact
+706829476163540077094231781323762631545566527489-script family.
+
+The proof is a finite mathematical statement, not an assertion about
+actual musical timing, physical motion or an existing game level.

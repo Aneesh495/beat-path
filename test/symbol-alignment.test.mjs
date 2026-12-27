@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { affineAlignment, rankAffineAlignment, unrankAffineAlignment } from '../src/symbol-alignment.mjs';
+import { affineAlignment, rankAffineAlignment, unrankAffineAlignment, buildAlignmentCertificate, verifyAlignmentCertificate, encodeAlignmentCertificate, decodeAlignmentCertificate } from '../src/symbol-alignment.mjs';
 
 // Independently generate all literal monotone scripts, then score each
 // maximal same-direction gap run as a single block.
@@ -115,4 +115,40 @@ test('arbitrary BigInt ranks and malformed scripts are explicit',()=>{
   const unknown=unrankAffineAlignment(a,b,0n,zero,root.work-1);
   assert.equal(unknown.status,'unknown');
   assert.equal('script' in unknown,false);
+});
+
+
+test('detached alignment recurrence verifies all literal small words and rejects altered evidence',()=>{
+  for(const a of words(2)) for(const b of words(2)) for(const costs of schemes) {
+    const cert=buildAlignmentCertificate(a,b,costs);
+    const text=encodeAlignmentCertificate(cert);
+    const replay=verifyAlignmentCertificate(decodeAlignmentCertificate(text));
+    const literal=scripts(a.length,b.length).map(s=>literalCost(s,a,b,costs));
+    const minimum=Math.min(...literal);
+    assert.equal(replay.cost,minimum);
+    assert.equal(replay.count,BigInt(literal.filter(x=>x===minimum).length));
+    assert.deepEqual(replay,affineAlignment(a,b,costs));
+  }
+  const cert=buildAlignmentCertificate([1,0,1],[0,1,0],schemes[0]);
+  const mutate=fn=>{const bad=structuredClone(cert);fn(bad);return bad;};
+  assert.throws(()=>verifyAlignmentCertificate(mutate(x=>x.states[0][0]++)));
+  assert.throws(()=>verifyAlignmentCertificate(mutate(x=>x.states[4][1]='999')));
+  assert.throws(()=>verifyAlignmentCertificate(mutate(x=>x.states.pop())));
+  assert.throws(()=>verifyAlignmentCertificate(mutate(x=>x.states.push([0,'1']))));
+  assert.throws(()=>verifyAlignmentCertificate(mutate(x=>x.states.at(-1)[1]='2')));
+  assert.throws(()=>verifyAlignmentCertificate(mutate(x=>x.work++)));
+  assert.throws(()=>verifyAlignmentCertificate(mutate(x=>x.states[0][1]='01')));
+  assert.throws(()=>verifyAlignmentCertificate(mutate(x=>x.extra=true)));
+  assert.throws(()=>decodeAlignmentCertificate(encodeAlignmentCertificate(cert)+'\n'));
+  assert.throws(()=>decodeAlignmentCertificate('x'.repeat(8_000_001)));
+});
+test('large detached Delannoy proof checks all table states',()=>{
+  const a=Array(64).fill(0),b=Array(64).fill(1),zero=schemes[2];
+  const cert=buildAlignmentCertificate(a,b,zero);
+  assert.equal(cert.states.length,12675);
+  const evidence=encodeAlignmentCertificate(cert);
+  const replay=verifyAlignmentCertificate(decodeAlignmentCertificate(evidence));
+  assert.equal(replay.count,706829476163540077094231781323762631545566527489n);
+  assert.equal(replay.work,37248);
+  assert.equal(buildAlignmentCertificate(a,b,zero,37247).status,'unknown');
 });
