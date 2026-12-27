@@ -49,3 +49,24 @@ tampering, malformed count, or noncanonical encoding is rejected. The
 
 The proof is a finite mathematical statement, not an assertion about
 actual musical timing, physical motion or an existing game level.
+
+## Offline isolated package
+
+Generate a deterministic source-only archive and extract it in an empty
+directory. No dependencies, actual game or media assets are needed.
+
+```sh
+python3 tools/package-symbol-alignment-study.py /tmp/symbol-align.tar.gz
+tar -xzf /tmp/symbol-align.tar.gz
+node --test test/symbol-alignment.test.mjs test/symbol-alignment-cli.test.mjs
+node study/symbol-alignment-cli.mjs align '[0,1]' '[1,0]' 0,0,0
+node study/symbol-alignment-cli.mjs proof '[0,1]' '[1,0]' 0,0,0 > proof.json
+node study/symbol-alignment-cli.mjs verify < proof.json
+node study/symbol-alignment-cli.mjs unrank '[0,1]' '[1,0]' 12 0,0,0
+```
+
+All arguments are artificial integer words, not musical notes, track data or
+actual player inputs. CLI counts and ranks are decimal strings. The package
+acceptance gate rebuilds the archive twice, extracts it, runs the native
+suite and detached hard certificate, rejects tampered evidence and checks
+the isolated repack is byte-identical.
