@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { affineAlignment } from '../src/symbol-alignment.mjs';
+import { affineAlignment, rankAffineAlignment, unrankAffineAlignment } from '../src/symbol-alignment.mjs';
 
 // Independently generate all literal monotone scripts, then score each
 // maximal same-direction gap run as a single block.
@@ -74,4 +74,45 @@ test('reject malformed symbols, costs and work bounds',()=>{
   assert.throws(()=>affineAlignment(Array(129).fill(0),[]));
   assert.throws(()=>affineAlignment([],[],{substitution:-1,open:0,extend:0}));
   assert.throws(()=>affineAlignment([],[],schemes[0],-1));
+});
+
+
+test('canonical rank and unrank match literal sorted optimal scripts',()=>{
+  let checked=0;
+  for(const a of words(3)) for(const b of words(3)) for(const costs of schemes) {
+    const candidates=scripts(a.length,b.length);
+    const best=Math.min(...candidates.map(s=>literalCost(s,a,b,costs)));
+    const optimal=candidates.filter(s=>literalCost(s,a,b,costs)===best).sort();
+    for(const [k,script] of optimal.entries()) {
+      const actual=unrankAffineAlignment(a,b,BigInt(k),costs);
+      assert.equal(actual.script,script);
+      assert.equal(actual.cost,best);
+      assert.equal(actual.count,BigInt(optimal.length));
+      assert.equal(rankAffineAlignment(a,b,script,costs).rank,BigInt(k));
+      checked++;
+    }
+    assert.throws(()=>unrankAffineAlignment(a,b,BigInt(optimal.length),costs));
+  }
+  assert.equal(checked,7522);
+});
+test('arbitrary BigInt ranks and malformed scripts are explicit',()=>{
+  const a=Array(64).fill(0),b=Array(64).fill(1),zero=schemes[2];
+  const root=affineAlignment(a,b,zero);
+  for(const rank of [0n,1n,root.count/2n,root.count-2n,root.count-1n]) {
+    const result=unrankAffineAlignment(a,b,rank,zero);
+    assert.equal(literalCost(result.script,a,b,zero),0);
+    assert.equal(rankAffineAlignment(a,b,result.script,zero).rank,rank);
+  }
+  assert.equal(unrankAffineAlignment(a,b,0n,zero).script,'D'.repeat(64));
+  assert.equal(unrankAffineAlignment(a,b,root.count-1n,zero).script,'R'.repeat(64)+'L'.repeat(64));
+  assert.throws(()=>unrankAffineAlignment([0],[0],1n));
+  assert.throws(()=>unrankAffineAlignment([0],[0],-1n));
+  assert.throws(()=>unrankAffineAlignment([0],[0],0));
+  assert.throws(()=>rankAffineAlignment([0],[0],'LR'));
+  assert.throws(()=>rankAffineAlignment([0],[0],'DD'));
+  assert.throws(()=>rankAffineAlignment([0],[0],''));
+  assert.throws(()=>rankAffineAlignment([0],[0],'x'));
+  const unknown=unrankAffineAlignment(a,b,0n,zero,root.work-1);
+  assert.equal(unknown.status,'unknown');
+  assert.equal('script' in unknown,false);
 });

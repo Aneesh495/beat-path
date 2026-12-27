@@ -25,3 +25,13 @@ unknown.
 
 Remaining scope: canonical rank/unrank, detached independent certificate and
 reproducible offline package. This initial milestone does not claim those.
+
+## Canonical optimal script families
+
+The exact optimal family is ordered lexicographically D < L < R. Each
+optimal successor owns a contiguous interval of ranks whose size is its
+remaining script count. Unranking skips complete intervals; ranking adds the
+counts of earlier optimal successors. Both reject invalid/incomplete scripts,
+nonoptimal transitions and out-of-range ranks rather than silently returning
+partial scripts. BigInt ranks can select the first, last, or an interior
+script in the huge zero-cost Delannoy family without materializing it.
