@@ -134,3 +134,87 @@ export function rankAffineAlignment(left,right,script,costs=DEFAULT_COSTS,budget
   if(i!==left.length || j!==right.length) throw new Error('Incomplete alignment script');
   return {status:'exact',work:result.work,rank,cost:root.cost,count:root.count};
 }
+
+
+const CERT_LIMIT = 8_000_000;
+
+// Every state is represented in fixed ascending (i,j,previous) order.
+// Decimal strings preserve exact counts across JSON serialization.
+export function buildAlignmentCertificate(left,right,costs=DEFAULT_COSTS,budget=MAX_WORK) {
+  const computed=buildTable(left,right,costs,budget);
+  if(computed.status!=='exact') return computed;
+  return {
+    version:'affine-symbol-v1',left:[...left],right:[...right],
+    costs:{substitution:costs.substitution,open:costs.open,extend:costs.extend},
+    work:computed.work,
+    states:computed.table.map(({cost,count})=>[cost,count.toString()])
+  };
+}
+
+function exactKeys(value, keys) {
+  return value!==null && typeof value==='object' && !Array.isArray(value) &&
+    Object.keys(value).length===keys.length && keys.every(key=>Object.hasOwn(value,key));
+}
+
+// Verify evidence by independent index arithmetic and explicit outgoing
+// transitions. No call to the builder or its children/optimal helpers.
+// All rows are checked in reverse order so a supplied child is already
+// verified before it is used in a recurrence.
+export function verifyAlignmentCertificate(certificate) {
+  if(!exactKeys(certificate,['version','left','right','costs','work','states']) ||
+      certificate.version!=='affine-symbol-v1' ||
+      !exactKeys(certificate.costs,['substitution','open','extend'])) {
+    throw new Error('Invalid certificate shape');
+  }
+  const {left,right,costs,work,states}=certificate;
+  validate(left,right,costs,work);
+  const m=left.length,n=right.length,w=n+1;
+  if(!Array.isArray(states)||states.length!==3*(m+1)*w) {
+    throw new Error('Missing or extra certificate state');
+  }
+  const observed=states.map(row=>{
+    if(!Array.isArray(row)||row.length!==2||!bounded(row[0],0,16384)||
+       typeof row[1]!=='string'||!(/^[1-9][0-9]{0,159}$/).test(row[1])) {
+      throw new Error('Invalid certificate state');
+    }
+    return {cost:row[0],count:BigInt(row[1])};
+  });
+  let traversed=0;
+  for(let i=m;i>=0;i--) for(let j=n;j>=0;j--) for(let prev=2;prev>=0;prev--) {
+    const here=observed[3*(i*w+j)+prev];
+    if(i===m&&j===n) {
+      if(here.cost!==0||here.count!==1n) throw new Error('Invalid terminal evidence');
+      continue;
+    }
+    const branches=[];
+    if(i<m&&j<n) branches.push([3*((i+1)*w+j+1),left[i]!==right[j]?costs.substitution:0]);
+    if(i<m) branches.push([3*((i+1)*w+j)+1,prev===1?costs.extend:costs.open+costs.extend]);
+    if(j<n) branches.push([3*(i*w+j+1)+2,prev===2?costs.extend:costs.open+costs.extend]);
+    traversed+=branches.length;
+    const totals=branches.map(([at,edge])=>observed[at].cost+edge);
+    const min=Math.min(...totals);
+    let count=0n;
+    for(let k=0;k<branches.length;k++) if(totals[k]===min) {
+      count+=observed[branches[k][0]].count;
+    }
+    if(here.cost!==min||here.count!==count) throw new Error('Invalid transition recurrence');
+  }
+  if(traversed!==work) throw new Error('Invalid transition work count');
+  return {status:'exact',work,cost:observed[0].cost,count:observed[0].count};
+}
+
+export function encodeAlignmentCertificate(certificate) {
+  verifyAlignmentCertificate(certificate);
+  const {version,left,right,costs,work,states}=certificate;
+  return JSON.stringify({
+    version,left,right,costs:{substitution:costs.substitution,open:costs.open,extend:costs.extend},
+    work,states
+  })+'\n';
+}
+
+export function decodeAlignmentCertificate(text) {
+  if(typeof text!=='string'||text.length>CERT_LIMIT) throw new Error('Invalid certificate size');
+  const candidate=JSON.parse(text);
+  if(encodeAlignmentCertificate(candidate)!==text) throw new Error('Noncanonical certificate encoding');
+  return candidate;
+}
