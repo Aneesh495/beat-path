@@ -79,3 +79,58 @@ export function affineAlignment(left, right, costs = DEFAULT_COSTS, budget = MAX
   const root = result.table[result.index(0,0,START)];
   return { status: 'exact', work: result.work, cost: root.cost, count: root.count };
 }
+
+
+function optimalChildren(left, right, costs, table, index, i, j, previous) {
+  const parent = table[index(i,j,previous)];
+  return children(left,right,costs,i,j,previous).filter(([op,ni,nj,edge]) =>
+    edge + table[index(ni,nj,op)].cost === parent.cost
+  );
+}
+
+// Canonical lexicographic order D < L < R. Exact suffix mass makes it
+// possible to jump to any rank without materializing the family.
+export function unrankAffineAlignment(left, right, rank, costs = DEFAULT_COSTS, budget = MAX_WORK) {
+  if (typeof rank !== 'bigint' || rank < 0n) throw new Error('Invalid alignment rank');
+  const result = buildTable(left,right,costs,budget);
+  if (result.status !== 'exact') return result;
+  const {table,index} = result;
+  const root = table[index(0,0,START)];
+  if (rank >= root.count) throw new Error('Alignment rank out of range');
+  let i=0,j=0,previous=START,script='';
+  while(i<left.length || j<right.length) {
+    let chosen = false;
+    for(const [op,ni,nj] of optimalChildren(left,right,costs,table,index,i,j,previous)) {
+      const child = table[index(ni,nj,op)];
+      if(rank >= child.count) rank -= child.count;
+      else {
+        script += OPS[op]; i=ni; j=nj; previous=op; chosen=true; break;
+      }
+    }
+    if(!chosen) throw new Error('Inconsistent optimal suffix counts');
+  }
+  return {status:'exact',work:result.work,script,cost:root.cost,count:root.count};
+}
+
+export function rankAffineAlignment(left,right,script,costs=DEFAULT_COSTS,budget=MAX_WORK) {
+  if(typeof script!=='string' || script.length>2*MAX_LENGTH || /[^DLR]/.test(script)) {
+    throw new Error('Invalid alignment script');
+  }
+  const result=buildTable(left,right,costs,budget);
+  if(result.status!=='exact') return result;
+  const {table,index}=result;
+  const root=table[index(0,0,START)];
+  let i=0,j=0,previous=START,rank=0n;
+  for(const letter of script) {
+    let chosen=false;
+    for(const [op,ni,nj] of optimalChildren(left,right,costs,table,index,i,j,previous)) {
+      if(OPS[op]===letter) {
+        i=ni;j=nj;previous=op;chosen=true;break;
+      }
+      rank+=table[index(ni,nj,op)].count;
+    }
+    if(!chosen) throw new Error('Script is invalid or not optimal');
+  }
+  if(i!==left.length || j!==right.length) throw new Error('Incomplete alignment script');
+  return {status:'exact',work:result.work,rank,cost:root.cost,count:root.count};
+}
