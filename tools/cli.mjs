@@ -6,7 +6,7 @@ import { canonicalLevel, compileLevel, parseLevel } from '../src/level.mjs';
 import { decodeInputs, makeRun, replay } from '../src/replay.mjs';
 import { BYTE_LIMIT, RULES } from '../src/rules.mjs';
 import { OBJECTIVES, refine, solve } from '../src/solver.mjs';
-import { optimalPolicy } from '../src/optimal-policy.mjs';
+import { makePolicyClaim, checkPolicyEnvelope, verifyPolicyClaim } from './policy-claims.mjs';
 import { activeSource, describeHost, json, sha } from './protocol.mjs';
 import { backwardAudit, independentReplay } from './reference.mjs';
 
@@ -93,9 +93,7 @@ async function verifyRun(file, levelReference) {
 }
 
 function policyEvidence(level, provenance, objective, selectedRank = '0') {
-  return { format: 1, kind: 'optimal-policy', source: activeSource(), rules: RULES,
-    level: level.id, provenance, levelHash: sha(canonicalLevel(level)),
-    policy: optimalPolicy(compileLevel(level), { objective, rank: selectedRank }) };
+  return makePolicyClaim(activeSource(), level, provenance, objective, selectedRank);
 }
 
 async function verifyPolicy(filename, levelReference) {
@@ -107,33 +105,10 @@ async function verifyPolicy(filename, levelReference) {
     if (error instanceof SyntaxError) throw new Error('Policy evidence is not valid JSON');
     throw error;
   }
-  if (!evidence || evidence.format !== 1 || evidence.kind !== 'optimal-policy' ||
-      evidence.source !== activeSource() || evidence.rules !== RULES || !evidence.policy ||
-      !['exact', 'unsatisfiable'].includes(evidence.policy.outcome)) {
-    throw new Error('Policy source, rules, or completed outcome mismatch');
-  }
+  const source = activeSource();
+  checkPolicyEnvelope(evidence, source);
   const { level, provenance } = await getLevel(levelReference ?? evidence.level);
-  if (evidence.level !== level.id || evidence.levelHash !== sha(canonicalLevel(level))) {
-    throw new Error('Policy level identity mismatch');
-  }
-  const policy = evidence.policy;
-  const audit = backwardAudit(level, policy.objective, 300000, true, policy.rank);
-  assert.equal(audit.outcome, policy.outcome, 'Independent policy outcome');
-  assert.deepEqual(audit.cost, policy.cost, 'Independent policy cost');
-  assert.equal(audit.optimalRoutes, policy.optimalRoutes, 'Independent policy count');
-  assert.deepEqual(audit.firstMoves, policy.firstMoves.map(({ mask, count }) => ({ mask, count })),
-    'Independent first-move support');
-  if (policy.outcome === 'exact') {
-    assert.deepEqual(audit.rankedInputs, policy.route.inputs, 'Independent policy rank');
-    const independent = independentReplay(level, audit.rankedInputs).result;
-    for (const [key, value] of Object.entries(independent)) assert.equal(policy.route.result[key], value, key);
-  }
-  // Separately confirm the deterministic full native claim, including counters,
-  // first-decision spans and route metadata not present in the reference engine.
-  assert.deepEqual(evidence, policyEvidence(level, provenance, policy.objective, policy.rank ?? '0'));
-  return { verified: true, level: evidence.level, levelHash: evidence.levelHash,
-    source: evidence.source, outcome: policy.outcome, optimalRoutes: policy.optimalRoutes,
-    rank: policy.rank, independentTransitions: audit.transitions };
+  return verifyPolicyClaim(evidence, source, level, provenance);
 }
 
 function quantile(values, fraction) {

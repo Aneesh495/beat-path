@@ -9,9 +9,10 @@ SOAK ?= $(EVIDENCE)/soak
 TAG ?= v0.1.0-preview.4
 ABSTRACTION ?= $(EVIDENCE)/abstraction.json
 POLICY ?= $(EVIDENCE)/policy.json
+POLICY_KIT ?= $(EVIDENCE)/policy-kit.tar.gz
 RANK ?= 0
 
-.PHONY: bootstrap doctor build test play level-check solve custom-audit verify-replay demo bench acceptance verify negative solve-abstract abstraction-audit verify-abstraction policy verify-policy policy-audit browser docs soak verify-soak release
+.PHONY: bootstrap doctor build test play level-check solve custom-audit verify-replay demo bench acceptance verify negative solve-abstract abstraction-audit verify-abstraction policy verify-policy policy-audit policy-kit browser docs soak verify-soak release
 
 bootstrap: doctor
 	@$(NODE) -e 'console.log("No application dependency installation is required.")'
@@ -74,6 +75,10 @@ verify-policy:
 
 policy-audit:
 	@$(NODE) tools/policy-audit.mjs
+
+policy-kit:
+	@mkdir -p "$(dir $(POLICY_KIT))"
+	@python3 tools/package-policy-kit.py "$(POLICY_KIT)"
 
 browser: build demo
 	@$(NODE) tools/browser-check.mjs dist/studio "$(EVIDENCE)/browser" "$(RUN)"
