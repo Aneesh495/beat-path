@@ -57,7 +57,7 @@ compatibility is inferred. A prior receipt must be regenerated when the
 bound source changes.
 
 Run `make policy-audit` to evaluate the fixed original catalog and objective
-contrasts under the published per-case state/step limits. The receipt retains
+contrasts under the published per-case state/step limits. An initially unresolved case is retried once at a separately declared larger bound; both attempts stay in the receipt. The receipt retains
 every unresolved case and independently compares all completed outcomes,
 counts, first decisions and sampled ranks. It does not assert solvability
 outside those limits or claim a 24-hour circuit test.

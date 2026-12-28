@@ -9,6 +9,7 @@ import { activeSource, json, sha } from './protocol.mjs';
 // Fixed original corpus only, no arbitrary external inputs or live effects.
 // Larger graphs remain explicitly unresolved at the frozen per-case bound.
 const limits = { states: 12000, steps: 100000 };
+const expandedLimits = { states: 24000, steps: 300000 };
 const groups = [
   ['authored', authored], ['interchange', custom], ['impossible', impossible]
 ];
@@ -22,13 +23,19 @@ const entries = [];
 let sampledExtra = 0;
 for (const { family, level, objective } of cases) {
   const world = compileLevel(level);
-  const native = optimalPolicy(world, { objective, ...limits });
+  const initial = optimalPolicy(world, { objective, ...limits });
+  const selectedLimits = initial.outcome === 'unresolved' ? expandedLimits : limits;
+  const native = initial.outcome === 'unresolved'
+    ? optimalPolicy(world, { objective, ...selectedLimits })
+    : initial;
   const entry = { family, level: level.id, mode: level.spawn.mode, objective,
     levelHash: sha(canonicalLevel(level)), nativeOutcome: native.outcome,
+    initialOutcome: initial.outcome, initialReason: initial.reason,
+    initialStats: initial.stats, selectedLimits,
     independentOutcome: null, verified: false, cost: native.cost,
     optimalRoutes: native.optimalRoutes, ranks: [], stats: native.stats };
   if (native.outcome !== 'unresolved') {
-    const independent = backwardAudit(level, objective, limits.steps, true, native.rank);
+    const independent = backwardAudit(level, objective, selectedLimits.steps, true, native.rank);
     entry.independentOutcome = independent.outcome;
     if (independent.outcome !== 'unresolved') {
       assert.equal(independent.outcome, native.outcome, level.id + ': status');
@@ -46,8 +53,8 @@ for (const { family, level, objective } of cases) {
           sampledExtra++;
         }
         for (const rank of ranks) {
-          const selected = rank === '0' ? native : optimalPolicy(world, { objective, ...limits, rank });
-          const ref = rank === '0' ? independent : backwardAudit(level, objective, limits.steps, true, rank);
+          const selected = rank === '0' ? native : optimalPolicy(world, { objective, ...selectedLimits, rank });
+          const ref = rank === '0' ? independent : backwardAudit(level, objective, selectedLimits.steps, true, rank);
           assert.equal(ref.outcome, 'exact');
           assert.deepEqual(selected.route.inputs, ref.rankedInputs, level.id + ': rank ' + rank);
           const played = independentReplay(level, ref.rankedInputs).result;
@@ -63,6 +70,11 @@ const summary = { cases: entries.length, uniqueLevels: new Set(entries.map(x => 
   nativeExact: entries.filter(x => x.nativeOutcome === 'exact').length,
   nativeUnsatisfiable: entries.filter(x => x.nativeOutcome === 'unsatisfiable').length,
   nativeUnresolved: entries.filter(x => x.nativeOutcome === 'unresolved').length,
+  initialUnresolved: entries.filter(x => x.initialOutcome === 'unresolved').length,
+  recoveredAtExpandedBound: entries.filter(x => x.initialOutcome === 'unresolved' && x.verified).length,
+  unresolvedCases: entries.filter(x => x.nativeOutcome === 'unresolved' || x.independentOutcome === 'unresolved')
+    .map(x => ({ level: x.level, objective: x.objective, native: x.nativeOutcome,
+      independent: x.independentOutcome, initialReason: x.initialReason, stats: x.stats })),
   independentUnresolved: entries.filter(x => x.independentOutcome === 'unresolved').length,
   verified: entries.filter(x => x.verified).length,
   rankedReplays: entries.reduce((total, x) => total + x.ranks.length, 0),
@@ -74,6 +86,6 @@ assert.equal(summary.uniqueLevels, 110);
 assert.equal(summary.impossibleVerified, impossible.length);
 assert.equal(summary.nativeExact + summary.nativeUnsatisfiable + summary.nativeUnresolved, summary.cases);
 assert.ok(summary.rankedReplays > 0 && summary.multiRankCases > 0);
-const packet = { format: 1, source: activeSource(), limits, summary, entries };
+const packet = { format: 1, source: activeSource(), limits, expandedLimits, summary, entries };
 if (process.argv.includes('--summary')) console.log('Original optimal policy campaign:', json(summary));
 else console.log(json(packet));
