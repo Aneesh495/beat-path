@@ -290,7 +290,9 @@ function wins(candidate, best) {
   return index >= 0 && candidate[index] < best[index];
 }
 
-export function backwardAudit(level, objective, cap = 250_000) {
+export function backwardAudit(level, objective, cap = 250_000, countRoutes = false) {
+  const counts = new Map();
+  const first = new Map();
   const edges = new Map();
   const costs = new Map();
   const states = new Map();
@@ -320,21 +322,39 @@ export function backwardAudit(level, objective, cap = 250_000) {
         queue.push(child);
       }
       if (!edges.has(target)) edges.set(target, []);
-      edges.get(target).push([key, event]);
+      edges.get(target).push([key, event, mask]);
     }
   }
-  for (const key of terminals) costs.set(key, tuple(objective, states.get(key), 0));
+  for (const key of terminals) {
+    costs.set(key, tuple(objective, states.get(key), 0));
+    if (countRoutes) counts.set(key, 1n);
+  }
   const eventIndex = ['time', 'collect'].includes(objective) ? 1 : 0;
   for (let index = queue.length - 1; index >= 0; index--) {
     const target = JSON.stringify(row(level, queue[index]));
     const cost = costs.get(target);
     if (!cost) continue;
-    for (const [parent, event] of edges.get(target) ?? []) {
+    for (const [parent, event, mask] of edges.get(target) ?? []) {
       const candidate = cost.slice();
       candidate[eventIndex] += event;
-      if (wins(candidate, costs.get(parent))) costs.set(parent, candidate);
+      if (wins(candidate, costs.get(parent))) {
+        costs.set(parent, candidate);
+        if (countRoutes) {
+          counts.set(parent, counts.get(target));
+          if (parent === start) {
+            first.clear();
+            first.set(mask, counts.get(target));
+          }
+        }
+      } else if (countRoutes && candidate.every((value, i) => value === costs.get(parent)[i])) {
+        counts.set(parent, counts.get(parent) + counts.get(target));
+        if (parent === start) first.set(mask, (first.get(mask) ?? 0n) + counts.get(target));
+      }
     }
   }
   return { outcome: costs.has(start) ? 'exact' : 'unsatisfiable',
-    cost: costs.get(start) ?? null, transitions, states: states.size, predecessors: costs.size };
+    cost: costs.get(start) ?? null, transitions, states: states.size, predecessors: costs.size,
+    ...(countRoutes ? { optimalRoutes: (counts.get(start) ?? 0n).toString(),
+      firstMoves: Array.from(first, ([mask, count]) => ({ mask, count: count.toString() }))
+        .sort((a, b) => a.mask - b.mask) } : {}) };
 }
