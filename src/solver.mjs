@@ -83,7 +83,7 @@ export function attachRoute(world, root, row, objective) {
     throw new Error('Search witness does not replay');
   }
   return { inputs, result: played.result, timeline: played.timeline,
-    cost: objectiveCost(objective, row.state, row.events), slack: root.tick ? null : timingSlack(world, inputs) };
+    cost: objectiveCost(objective, row.state, row.events), slack: root.tick ? null : timingSlack(world, inputs, { avoidTokens: objective === 'avoid' }) };
 }
 
 export function* search(world, options = {}) {

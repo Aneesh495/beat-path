@@ -65,7 +65,7 @@ export function replay(world, inputs, actor = initialState(world)) {
   return { state, states, timeline, trace, result };
 }
 
-export function timingSlack(world, inputs) {
+export function timingSlack(world, inputs, { avoidTokens = false } = {}) {
   if (world.level.kind !== 'finite' || inputs.length === 0) return null;
   const grid = world.level.grid;
   const edges = inputs.map((mask, index) => index && mask !== inputs[index - 1] ? index : null).filter(x => x !== null);
@@ -87,7 +87,7 @@ export function timingSlack(world, inputs) {
       for (let tick = 0; tick < world.level.horizon && state.phase === 'live'; tick++) {
         state = advance(world, state, changed[tick] ?? changed.at(-1)).state;
       }
-      return state.phase === 'complete';
+      return state.phase === 'complete' && (!avoidTokens || state.score === 0);
     });
     byEdge.push({ tick: index, early: checks[0], late: checks[1] });
   }
