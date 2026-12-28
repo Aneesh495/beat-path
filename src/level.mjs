@@ -132,7 +132,7 @@ function parse(raw) {
   if (!Array.isArray(top.objects) || top.objects.length > OBJECT_LIMIT) {
     fault('objects', 'expected array with at most ' + OBJECT_LIMIT + ' objects');
   }
-  out.objects = top.objects.map((item, index) => object(item, index, out));
+  out.objects = Array.from(top.objects, (item, index) => object(item, index, out));
   const ids = new Map();
   for (const item of out.objects) {
     if (ids.has(item.id)) fault('object ' + item.id, 'duplicate identifier');
@@ -152,7 +152,7 @@ function parse(raw) {
   if (!Array.isArray(top.required) || top.required.length > 16 || new Set(top.required).size !== top.required.length) {
     fault('required', 'expected array of up to 16 distinct key identifiers');
   }
-  out.required = top.required.map(id => {
+  out.required = Array.from(top.required, id => {
     if (ids.get(id)?.type !== 'key') fault('required', 'unknown key');
     return id;
   });
