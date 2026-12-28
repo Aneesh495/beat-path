@@ -8,8 +8,10 @@ DURATION ?= 86400
 SOAK ?= $(EVIDENCE)/soak
 TAG ?= v0.1.0-preview.4
 ABSTRACTION ?= $(EVIDENCE)/abstraction.json
+POLICY ?= $(EVIDENCE)/policy.json
+RANK ?= 0
 
-.PHONY: bootstrap doctor build test play level-check solve custom-audit verify-replay demo bench acceptance verify negative solve-abstract abstraction-audit verify-abstraction browser docs soak verify-soak release
+.PHONY: bootstrap doctor build test play level-check solve custom-audit verify-replay demo bench acceptance verify negative solve-abstract abstraction-audit verify-abstraction policy verify-policy browser docs soak verify-soak release
 
 bootstrap: doctor
 	@$(NODE) -e 'console.log("No application dependency installation is required.")'
@@ -63,6 +65,12 @@ abstraction-audit:
 
 verify-abstraction:
 	@$(NODE) tools/abstraction-audit.mjs verify "$(ABSTRACTION)"
+
+policy:
+	@$(NODE) tools/cli.mjs policy "$(LEVEL)" "$(OBJECTIVE)" "$(POLICY)" "$(RANK)"
+
+verify-policy:
+	@$(NODE) tools/cli.mjs verify-policy "$(POLICY)" "$(LEVEL)"
 
 browser: build demo
 	@$(NODE) tools/browser-check.mjs dist/studio "$(EVIDENCE)/browser" "$(RUN)"

@@ -40,6 +40,22 @@ Open **Level lab** to import bounded Beat Path JSON or edit the current source. 
 | `make docs` | Render the 12 Graphviz diagrams |
 | `make release TAG=v0.1.0-preview.4` | Stage source-bound archives and manifest at a clean matching tag |
 
+### Exact optimal input policies
+
+Run `make policy LEVEL=phase-relay OBJECTIVE=events RANK=0` to enumerate
+the finite reachable decision graph under explicit bounds. An exact result
+counts all equally optimal input histories using decimal arbitrary-precision
+integers, reports how many start with each legal decision, and replays the
+selected zero-based lexicographic rank. Infeasible is distinct from an
+unresolved resource bound; unresolved results do not claim a count or route.
+
+`make verify-policy LEVEL=phase-relay` recomputes the completed receipt using
+the independent tick interpreter and checks the source, level identity,
+optimal cost, exact count, first decisions, and selected ranked input trace.
+Use an explicit local level path for custom authoring; no external level
+compatibility is inferred. A prior receipt must be regenerated when the
+bound source changes.
+
 ## Scope
 
 The catalog has 50 original finite tracks including 10 mixed tracks, 50 original interchange examples, 10 impossible fixtures, and the Clockwork Loop circuit. Official Geometry Dash levels and third-party community exports have no certified compatibility. See the [coverage matrix](docs/coverage.md) and [evidence index](docs/evidence.md) for preview gates and pending work.

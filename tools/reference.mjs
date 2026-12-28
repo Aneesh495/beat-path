@@ -290,9 +290,10 @@ function wins(candidate, best) {
   return index >= 0 && candidate[index] < best[index];
 }
 
-export function backwardAudit(level, objective, cap = 250_000, countRoutes = false) {
+export function backwardAudit(level, objective, cap = 250_000, countRoutes = false, rank = null) {
   const counts = new Map();
   const first = new Map();
+  const outgoing = new Map();
   const edges = new Map();
   const costs = new Map();
   const states = new Map();
@@ -323,6 +324,10 @@ export function backwardAudit(level, objective, cap = 250_000, countRoutes = fal
       }
       if (!edges.has(target)) edges.set(target, []);
       edges.get(target).push([key, event, mask]);
+      if (rank !== null) {
+        if (!outgoing.has(key)) outgoing.set(key, []);
+        outgoing.get(key).push({ target, event, mask });
+      }
     }
   }
   for (const key of terminals) {
@@ -352,9 +357,40 @@ export function backwardAudit(level, objective, cap = 250_000, countRoutes = fal
       }
     }
   }
+  let rankedInputs = null;
+  if (rank !== null && costs.has(start)) {
+    if (!countRoutes || typeof rank !== 'string' || rank.length > 4096 || !/^(0|[1-9][0-9]*)$/.test(rank)) {
+      throw new Error('Invalid independent rank');
+    }
+    let residual = BigInt(rank);
+    if (residual >= counts.get(start)) throw new Error('Independent rank outside optimal routes');
+    rankedInputs = [];
+    let key = start;
+    while (states.get(key).phase !== 'complete') {
+      let selected = null;
+      for (const edge of (outgoing.get(key) ?? []).slice().sort((a, b) => a.mask - b.mask)) {
+        const suffix = costs.get(edge.target);
+        if (!suffix) continue;
+        const candidate = suffix.slice();
+        candidate[eventIndex] += edge.event;
+        if (!candidate.every((value, i) => value === costs.get(key)[i])) continue;
+        const count = counts.get(edge.target);
+        if (residual < count) {
+          selected = edge;
+          break;
+        }
+        residual -= count;
+      }
+      if (!selected) throw new Error('Independent rank reconstruction failed');
+      rankedInputs.push(selected.mask);
+      key = selected.target;
+    }
+    if (residual !== 0n) throw new Error('Independent rank remainder');
+  }
   return { outcome: costs.has(start) ? 'exact' : 'unsatisfiable',
     cost: costs.get(start) ?? null, transitions, states: states.size, predecessors: costs.size,
     ...(countRoutes ? { optimalRoutes: (counts.get(start) ?? 0n).toString(),
       firstMoves: Array.from(first, ([mask, count]) => ({ mask, count: count.toString() }))
-        .sort((a, b) => a.mask - b.mask) } : {}) };
+        .sort((a, b) => a.mask - b.mask) } : {}),
+    ...(rank !== null ? { rankedInputs } : {}) };
 }
