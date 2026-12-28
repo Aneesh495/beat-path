@@ -56,6 +56,12 @@ Use an explicit local level path for custom authoring; no external level
 compatibility is inferred. A prior receipt must be regenerated when the
 bound source changes.
 
+Run `make policy-audit` to evaluate the fixed original catalog and objective
+contrasts under the published per-case state/step limits. The receipt retains
+every unresolved case and independently compares all completed outcomes,
+counts, first decisions and sampled ranks. It does not assert solvability
+outside those limits or claim a 24-hour circuit test.
+
 ## Scope
 
 The catalog has 50 original finite tracks including 10 mixed tracks, 50 original interchange examples, 10 impossible fixtures, and the Clockwork Loop circuit. Official Geometry Dash levels and third-party community exports have no certified compatibility. See the [coverage matrix](docs/coverage.md) and [evidence index](docs/evidence.md) for preview gates and pending work.

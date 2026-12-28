@@ -18,3 +18,12 @@ jobs:
         with:
           node-version: '24'
       - run: make doctor test level-check demo build
+      - name: Independent original-level optimal policy campaign
+        run: |
+          node tools/policy-audit.mjs > "$RUNNER_TEMP/beat-path-optimal-policy.json"
+          node -e 'console.log("Original optimal policy campaign:",JSON.stringify(require(process.argv[1]).summary))' "$RUNNER_TEMP/beat-path-optimal-policy.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-optimal-policy-campaign
+          path: ${{ runner.temp }}/beat-path-optimal-policy.json
+          if-no-files-found: error

@@ -11,7 +11,7 @@ ABSTRACTION ?= $(EVIDENCE)/abstraction.json
 POLICY ?= $(EVIDENCE)/policy.json
 RANK ?= 0
 
-.PHONY: bootstrap doctor build test play level-check solve custom-audit verify-replay demo bench acceptance verify negative solve-abstract abstraction-audit verify-abstraction policy verify-policy browser docs soak verify-soak release
+.PHONY: bootstrap doctor build test play level-check solve custom-audit verify-replay demo bench acceptance verify negative solve-abstract abstraction-audit verify-abstraction policy verify-policy policy-audit browser docs soak verify-soak release
 
 bootstrap: doctor
 	@$(NODE) -e 'console.log("No application dependency installation is required.")'
@@ -71,6 +71,9 @@ policy:
 
 verify-policy:
 	@$(NODE) tools/cli.mjs verify-policy "$(POLICY)" "$(LEVEL)"
+
+policy-audit:
+	@$(NODE) tools/policy-audit.mjs
 
 browser: build demo
 	@$(NODE) tools/browser-check.mjs dist/studio "$(EVIDENCE)/browser" "$(RUN)"
