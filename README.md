@@ -67,3 +67,7 @@ outside those limits or claim a 24-hour circuit test.
 The catalog has 50 original finite tracks including 10 mixed tracks, 50 original interchange examples, 10 impossible fixtures, and the Clockwork Loop circuit. Official Geometry Dash levels and third-party community exports have no certified compatibility. See the [coverage matrix](docs/coverage.md) and [evidence index](docs/evidence.md) for preview gates and pending work.
 
 [Architecture](docs/architecture.md) · [Rules and interchange](docs/domain.md) · [Walkthroughs and recovery](docs/walkthroughs.md) · [Experiment plan](docs/experiment.md) · [Inventory](docs/inventory.md)
+
+### Offline optimal-policy kit
+
+Run `make policy-kit` to build a deterministic source archive with native policy tools, independent verification and the full original-level audit. The hosted CI exercises the extracted kit in a directory without Git history. See [the offline kit guide](docs/policy-kit.md) for exact commands and the distinction between content-bound evidence and the Git-backed CLI.
