@@ -119,23 +119,29 @@ export function advance(world, state, mask, capture = false) {
   const events = capture ? [] : null;
   const movements = state.avatars.map((body, index) => moveAvatar(world, state, body, mask, capture, index));
   const next = { ...state, input: mask, tick: state.tick + 1, avatars: movements.map(result => result.avatar) };
-  let hazard = movements.find(result => result.fatal)?.fatal ?? null;
+  let hazardAvatar = movements.findIndex(result => result.fatal);
+  let hazard = hazardAvatar < 0 ? null : movements[hazardAvatar].fatal;
   if (!hazard) {
     for (let index = 0; index < movements.length; index++) {
       for (const item of movements[index].sensors) applySensor(world, next, item, index, events);
     }
-    for (const avatar of next.avatars) {
+    for (const [index, avatar] of next.avatars.entries()) {
       const objects = world.nearby(avatar.x - avatar.size, avatar.x + avatar.size);
       const block = objects.find(item => item.type === 'block' && overlaps(avatar.x, avatar.y, avatar.size, item));
-      if (block) hazard ??= block.id;
+      if (block) {
+        hazard = block.id;
+        hazardAvatar = index;
+        break;
+      }
     }
   }
-  if (!hazard && world.level.kind === 'circuit' && next.avatars.some(body => body.x > world.level.length)) {
-    hazard = 'missed-loop';
+  if (!hazard && world.level.kind === 'circuit') {
+    hazardAvatar = next.avatars.findIndex(body => body.x > world.level.length);
+    if (hazardAvatar >= 0) hazard = 'missed-loop';
   }
   if (hazard) {
     next.phase = 'dead';
-    events?.push({ tick: next.tick, id: hazard, type: 'collision', avatar: movements.findIndex(row => row.fatal) });
+    events?.push({ tick: next.tick, id: hazard, type: 'collision', avatar: hazardAvatar });
   } else if (world.level.kind === 'finite') {
     if (next.avatars.every(body => body.x >= world.level.length) && (next.keys & world.required) === world.required) next.phase = 'complete';
     else if (next.tick >= world.level.horizon) next.phase = 'expired';
