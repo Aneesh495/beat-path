@@ -194,7 +194,7 @@ export function solveWithRefinement(world, options = {}) {
       if (record.state.phase !== 'complete' || compareTuple(cost, candidate.best.cost) !== 0 ||
           objective === 'avoid' && record.result.score !== 0) throw new Error('Concrete lower-bound witness failed replay');
       return result('exact', 'lower-bound-attained', {
-        inputs: check.inputs, cost, result: record.result, slack: root.tick ? null : timingSlack(world, check.inputs)
+        inputs: check.inputs, cost, result: record.result, slack: root.tick ? null : timingSlack(world, check.inputs, { avoidTokens: objective === 'avoid' })
       });
     }
     if (counterexamples.length >= caps.refinements) return result('unresolved', 'refinement-budget');
