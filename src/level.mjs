@@ -212,14 +212,41 @@ export function compileLevel(level) {
       cells.get(column).push(item.index);
     }
   }
+  // Movement queries are at most MAX_X_STEP + 2*MAX_SIZE units wide,
+  // so they normally hit either one bucket or two adjacent buckets.
+  // Each bucket was already inserted in ascending original object order.
+  // Cache a linear union only for adjacent nonempty buckets actually used.
+  const adjacent = new Map();
+  let mergeComparisons = 0;
+  function adjacentIndices(first) {
+    const a = cells.get(first) ?? [];
+    const b = cells.get(first + 1) ?? [];
+    if (!a.length || !b.length) return a.length ? a : b;
+    if (adjacent.has(first)) return adjacent.get(first);
+    const result = [];
+    let i = 0, j = 0;
+    while (i < a.length && j < b.length) {
+      mergeComparisons++;
+      if (a[i] === b[j]) { result.push(a[i++]); j++; }
+      else if (a[i] < b[j]) result.push(a[i++]);
+      else result.push(b[j++]);
+    }
+    while (i < a.length) result.push(a[i++]);
+    while (j < b.length) result.push(b[j++]);
+    adjacent.set(first, result);
+    return result;
+  }
   return {
     level, objects,
+    spatialIndexStats() { return { cachedAdjacentPairs: adjacent.size, mergeComparisons }; },
     required: level.required.reduce((bits, id) => bits | ids.get(id).bit, 0n),
     keyBits: new Map(objects.filter(item => item.type === 'key').map(item => [item.id, item.bit])),
     totalScore: objects.filter(item => item.type === 'token').reduce((sum, item) => sum + item.value, 0),
     nearby(left, right) {
       const [first, last] = interval(left, right);
       if (first === last) return (cells.get(first) ?? []).map(index => objects[index]);
+      if (last === first + 1) return adjacentIndices(first).map(index => objects[index]);
+      // Wide diagnostic/editor queries retain the original general union.
       const matches = new Set();
       for (let column = first; column <= last; column++) {
         for (const index of cells.get(column) ?? []) matches.add(index);
