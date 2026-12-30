@@ -137,7 +137,9 @@ export function setupEditor(get, playtest) {
     for (const key of ['current', 'prior']) {
       const record = stored[key];
       if (typeof record?.text !== 'string' || record.text.length > BYTE_LIMIT || await digest(record.text) !== record.hash) continue;
-      load(parseLevel(record.text), 'Saved draft · provenance unreviewed');
+      let level;
+      try { level = parseLevel(record.text); } catch { continue; }
+      load(level, 'Saved draft · provenance unreviewed');
       message.textContent = key === 'prior' ? 'Recovered the previous draft' : 'Reopened saved draft';
       return;
     }
